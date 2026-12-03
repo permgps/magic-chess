@@ -10,7 +10,7 @@ import {
   type Element,
   type GameState,
 } from '../engine';
-import { abilityLines, attackText, moveText } from './format';
+import { abilityLines, attackText, MAGIC_NOTE, moveText } from './format';
 import { ShieldIcon, SwordIcon } from './icons';
 import { ArtTile } from './PieceArt';
 
@@ -56,6 +56,7 @@ export function SetupPanel(p: Props) {
             Черта «{TRAITS[tab].name}»: {TRAITS[tab].text}
           </p>
         )}
+        <p className="hint magic-note">✦ {MAGIC_NOTE}</p>
         <div className="palette">
           {defs.map((d) => {
             const full = counts[d.type] >= ARMY_QUOTA[d.type];

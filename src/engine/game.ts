@@ -322,7 +322,7 @@ function startTurn(s: GameState): void {
     const target = pieceById(s, e.targetId);
     if (!target) continue;
     say(s, 'effect', `${label(target)}: ${e.label}`);
-    damage(s, target, e.amount, 'effect', e.sourceId);
+    damage(s, target, e.amount, 'effect', e.sourceId, e.magic);
     if (s.phase === 'over') return;
   }
 

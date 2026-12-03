@@ -239,3 +239,4 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .piece .atk .ico, .piece .hp .ico { width: 0.9em; height: 0.9em; }
   .piece .mg { bottom: -7px; width: 13px; height: 13px; line-height: 13px; font-size: 8.5px; }
 }
+.magic-note { color: #5a2ea6; margin: 2px 0 4px; }

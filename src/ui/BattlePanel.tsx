@@ -19,7 +19,7 @@ import {
   type PlayerId,
   type StatPart,
 } from '../engine';
-import { attackText, moveText, statuses } from './format';
+import { attackText, MAGIC_NOTE, moveText, statuses } from './format';
 import { ShieldIcon, SwordIcon, Tip } from './icons';
 import { ArtTile } from './PieceArt';
 
@@ -214,6 +214,7 @@ export function PieceInfo({ state, piece, canCommand, activeAbility, prompt, onA
           Магия <span className="hint">· мана {piece.element ? `${state.mana[piece.owner][piece.element]}${ELEMENT_INFO[piece.element].icon}` : '—'}</span>
         </div>
       )}
+      {def.abilities.length > 0 && <div className="hint magic-note">{MAGIC_NOTE}</div>}
       {def.abilities.map((id) => {
         const a = ABILITIES[id];
         const err = canCommand ? abilityError(state, piece, id) : 'Сейчас не ход этой фигуры';

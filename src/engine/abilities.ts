@@ -512,16 +512,16 @@ const EXTRA: AbilityDef[] = [
     apply(s, c, [t]) {
       const target = at(s, t);
       damage(s, target, 2, 'ability', c.id);
-      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, target.owner, c.id, 'поджог');
+      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, target.owner, c.id, 'поджог', true);
     },
   },
   {
-    id: 'flash', name: 'Вспышка', cost: 1,
-    text: '1 урон соседнему врагу — в любую сторону, даже назад.',
+    id: 'flash', name: 'Вспышка', cost: 3,
+    text: '3 урона соседнему врагу — в любую сторону, даже назад.',
     prompts: ['Выберите соседнего врага'],
     steps: [enemiesInRadius(1)],
     apply(s, c, [t]) {
-      damage(s, at(s, t), 1, 'ability', c.id);
+      damage(s, at(s, t), 3, 'ability', c.id);
     },
   },
   {
@@ -531,16 +531,16 @@ const EXTRA: AbilityDef[] = [
     steps: [enemiesInRadius(2)],
     apply(s, c, [t]) {
       const target = at(s, t);
-      addPending(s, target, 2, target.owner, c.id, 'поджог');
+      addPending(s, target, 2, target.owner, c.id, 'поджог', true);
     },
   },
   {
-    id: 'fire_bolt', name: 'Огненная стрела', cost: 1,
-    text: '1 урон первому врагу на любой прямой или диагонали до 4 клеток.',
+    id: 'fire_bolt', name: 'Огненная стрела', cost: 3,
+    text: '3 урона первому врагу на любой прямой или диагонали до 4 клеток.',
     prompts: ['Выберите врага на линии'],
     steps: [(s, c) => enemiesOnLines(s, c, ALL_DIRS, 4).filter(isUnit).map(pos)],
     apply(s, c, [t]) {
-      damage(s, at(s, t), 1, 'ability', c.id);
+      damage(s, at(s, t), 3, 'ability', c.id);
     },
   },
 
@@ -635,12 +635,12 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'pebble_throw', name: 'Бросок камня', cost: 1,
-    text: '1 урон врагу в радиусе 2, через фигуры.',
+    id: 'pebble_throw', name: 'Бросок камня', cost: 3,
+    text: '3 урона врагу в радиусе 2, через фигуры.',
     prompts: ['Выберите врага в радиусе 2'],
     steps: [enemiesInRadius(2)],
     apply(s, c, [t]) {
-      damage(s, at(s, t), 1, 'ability', c.id);
+      damage(s, at(s, t), 3, 'ability', c.id);
     },
   },
   {
@@ -707,7 +707,7 @@ const EXTRA: AbilityDef[] = [
     apply(s, c, [t]) {
       const target = at(s, t);
       damage(s, target, 1, 'ability', c.id);
-      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, target.owner, c.id, 'зараза');
+      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, target.owner, c.id, 'зараза', true);
     },
   },
 
@@ -791,7 +791,7 @@ const EXTRA: AbilityDef[] = [
     apply(s, c, [t]) {
       const target = at(s, t);
       damage(s, target, 1, 'ability', c.id);
-      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, c.owner, c.id, 'отзвук');
+      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, c.owner, c.id, 'отзвук', true);
     },
   },
 

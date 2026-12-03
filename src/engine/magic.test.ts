@@ -21,9 +21,8 @@ describe('магия у каждой фигуры', () => {
   });
 
   it('Огненная стрела бьёт первого врага на диагонали до 4 клеток', () => {
-    const s0 = b([['fire_imp', 0, 'a2'], ['R', 1, 'e6']]);
-    const s = cast(s0, 'a2', 'fire_bolt', 'e6');
-    expect(at(s, 'e6').hp).toBe(at(s0, 'e6').hp - 1);
+    const s = cast(b([['fire_imp', 0, 'a2'], ['R', 1, 'e6', 5]]), 'a2', 'fire_bolt', 'e6');
+    expect(at(s, 'e6').hp).toBe(2);
   });
 
   it('Испепеление: 2 урона сразу и 1 в начале хода хозяина цели', () => {
@@ -98,5 +97,23 @@ describe('состояния при расстановке', () => {
     s = applyAction(s, { type: 'place', defId: 'fire_king', ...sq('e1') });
     const pc = s.pieces[0];
     expect([isBlind(s, pc), isDelayed(s, pc), isInStasis(s, pc)]).toEqual([false, false, false]);
+  });
+});
+
+describe('магия пробивает броню', () => {
+  it('заклинание наносит полный урон бронированной цели, атака — с учётом брони', () => {
+    const s0 = b([['earth_pebble', 1, 'e6'], ['fire_imp', 0, 'e4'], ['plain_Q', 0, 'h3']]);
+    const pebble = at(s0, 'e6');
+    pebble.maxHp = pebble.hp = 10; // броня 2
+    expect(at(cast(s0, 'e4', 'fire_bolt', 'e6'), 'e6').hp).toBe(7);
+    const s1 = applyAction(s0, { type: 'move', pieceId: at(s0, 'h3').id, ...sq('h6') });
+    const s2 = applyAction(applyAction(s1, { type: 'skip' }), { type: 'attack', pieceId: at(s1, 'h6').id, targetId: pebble.id });
+    expect(at(s2, 'e6').hp).toBe(10 - Math.max(0, effectiveAtk(s1, at(s1, 'h6')) - 2));
+  });
+
+  it('отложенный урон от магии тоже пробивает броню', () => {
+    const s0 = b([['fire_torch', 0, 'e4'], ['earth_pebble', 1, 'e6', 3]]);
+    const s = cast(s0, 'e4', 'ignite', 'e6');
+    expect(at(s, 'e6').hp).toBe(1);
   });
 });

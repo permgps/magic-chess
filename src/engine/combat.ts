@@ -86,8 +86,16 @@ export function heal(s: GameState, pc: Piece, amount: number, why: string): void
 /**
  * Нанести урон. Порядок: стазис → мираж → щит → броня → HP.
  * sourceId — фигура-источник (для миража, Жатвы, Задержки).
+ * Магический урон (kind 'ability' или pierce) пробивает броню.
  */
-export function damage(s: GameState, target: Piece, amount: number, kind: DamageKind, sourceId?: number): DamageResult {
+export function damage(
+  s: GameState,
+  target: Piece,
+  amount: number,
+  kind: DamageKind,
+  sourceId?: number,
+  pierce = false,
+): DamageResult {
   const result: DamageResult = { hit: false, dealt: 0, killed: false };
   if (s.phase === 'over' || !pieceById(s, target.id)) return result;
   const source = sourceId !== undefined ? pieceById(s, sourceId) : undefined;
@@ -108,7 +116,8 @@ export function damage(s: GameState, target: Piece, amount: number, kind: Damage
     say(s, 'damage', `${label(target)}: щит поглотил удар`);
     return result;
   }
-  const dealt = Math.max(0, amount - effectiveArmor(s, target));
+  const magic = pierce || kind === 'ability';
+  const dealt = Math.max(0, amount - (magic ? 0 : effectiveArmor(s, target)));
   result.dealt = dealt;
   if (dealt <= 0) {
     say(s, 'damage', `${label(target)}: броня поглотила урон`);
@@ -289,8 +298,16 @@ export function performAttack(s: GameState, attacker: Piece, target: Piece, bonu
   }
 }
 
-export function addPending(s: GameState, target: Piece, amount: number, onTurnOf: PlayerId, sourceId: number, what: string): void {
-  s.pending.push({ targetId: target.id, amount, onTurnOf, sourceId, label: what });
+export function addPending(
+  s: GameState,
+  target: Piece,
+  amount: number,
+  onTurnOf: PlayerId,
+  sourceId: number,
+  what: string,
+  magic = false,
+): void {
+  s.pending.push({ targetId: target.id, amount, onTurnOf, sourceId, label: what, magic });
   say(s, 'effect', `${label(target)}: ${what} — ещё ${amount} урона позже`);
 }
 

@@ -12,6 +12,10 @@ import {
   type PieceType,
 } from '../engine';
 
+/** Чем магия лучше обычной атаки — общие правила для всех заклинаний. */
+export const MAGIC_NOTE =
+  'Магия пробивает броню, не вызывает ответного удара и отражения, работает при ослеплении и не подчиняется Паладину.';
+
 export const GLYPH: Record<PieceType, string> = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟', S: '▩' };
 
 export function moveText(rule: MoveRule): string {

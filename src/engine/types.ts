@@ -88,6 +88,8 @@ export interface Pending {
   onTurnOf: PlayerId;
   sourceId: number;
   label: string;
+  /** Урон от магии — пробивает броню. */
+  magic?: boolean;
 }
 
 /** Фигура вне поля (Прыжок во времени). */
