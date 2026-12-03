@@ -122,3 +122,39 @@ describe('бой', () => {
     expect(JSON.stringify(s0)).toBe(before);
   });
 });
+
+describe('случайная армия на своих узлах', () => {
+  it('ставит больше фигур на узлы своей стихии, король — в заднем ряду, клетки не повторяются', async () => {
+    const { arrangeOnNodes, standardArmyActions } = await import('./game');
+    const { PIECE_DEFS, getDef } = await import('./pieces');
+    const { makeRng } = await import('./rng');
+    let better = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const rng = makeRng(seed);
+      const s = createGame({ seed });
+      const owner = (seed % 2) as 0 | 1;
+      const army = standardArmyActions(owner, (type) => {
+        const options = PIECE_DEFS.filter((d) => d.type === type);
+        return options[Math.floor(rng() * options.length)].id;
+      });
+      const arranged = arrangeOnNodes(s, owner, army);
+      const matches = (list: typeof army) =>
+        list.filter((a) => a.type === 'place' && s.nodes[a.y][a.x] === getDef(a.defId).element).length;
+      expect(matches(arranged)).toBeGreaterThanOrEqual(matches(army));
+      if (matches(arranged) > matches(army)) better++;
+      const places = arranged.filter((a) => a.type === 'place');
+      expect(new Set(places.map((a) => `${a.x},${a.y}`)).size).toBe(16);
+      expect(places.map((a) => a.defId).sort()).toEqual(army.map((a) => (a.type === 'place' ? a.defId : '')).sort());
+      const king = places.find((a) => getDef(a.defId).type === 'K')!;
+      expect(king.y).toBe(owner === 0 ? 7 : 0);
+      // Расстановка проходит по правилам.
+      let st = s;
+      if (owner === 1) {
+        for (const a of standardArmyActions(0, (t) => `plain_${t}`)) st = applyAction(st, a);
+        st = applyAction(st, { type: 'finishSetup' });
+      }
+      for (const a of arranged) st = applyAction(st, a);
+    }
+    expect(better).toBeGreaterThan(30);
+  });
+});

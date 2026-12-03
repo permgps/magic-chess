@@ -3,6 +3,7 @@ import {
   ABILITIES,
   abilityTargets,
   applyAction,
+  arrangeOnNodes,
   attackTargets,
   createGame,
   getDef,
@@ -250,8 +251,12 @@ export function App() {
               }}
               placeDefId={placeDefId}
               onPick={setPlaceDefId}
-              onRandomArmy={() => dispatch(...clearOwn(), ...standardArmyActions(state.setupPlayer, pickRandom))}
-              onElementArmy={() => dispatch(...clearOwn(), ...standardArmyActions(state.setupPlayer, pickFromTab))}
+              onRandomArmy={() =>
+                dispatch(...clearOwn(), ...arrangeOnNodes(state, state.setupPlayer, standardArmyActions(state.setupPlayer, pickRandom)))
+              }
+              onElementArmy={() =>
+                dispatch(...clearOwn(), ...arrangeOnNodes(state, state.setupPlayer, standardArmyActions(state.setupPlayer, pickFromTab)))
+              }
               onClear={() => dispatch(...clearOwn())}
               onNewBoard={() => dispatch({ type: 'regenerateNodes', seed: randomSeed() })}
               onFinish={() => dispatch({ type: 'finishSetup' })}

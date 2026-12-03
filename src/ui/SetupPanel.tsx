@@ -97,7 +97,7 @@ export function SetupPanel(p: Props) {
           король; лимиты как в шахматах.
         </p>
         <div className="row">
-          <button className="btn" onClick={p.onRandomArmy}>
+          <button className="btn" onClick={p.onRandomArmy} title="Случайные фигуры, расставленные по возможности на узлы своей стихии">
             🎲 Случайная армия
           </button>
           <button className="btn" onClick={p.onElementArmy} disabled={tab === 'plain' && false}>

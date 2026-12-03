@@ -14,6 +14,7 @@ import {
   type Piece,
   type PieceType,
   type PlayerId,
+  type Pos,
   type Settings,
 } from './types';
 
@@ -133,6 +134,68 @@ export function standardArmyActions(
   back.forEach((t, x) => actions.push({ type: 'place', defId: pick(t, x), x, y: backRow }));
   for (let x = 0; x < 8; x++) actions.push({ type: 'place', defId: pick('P', x), x, y: pawnRow });
   return actions;
+}
+
+/**
+ * Переставить армию (действия place из standardArmyActions) по рядам расстановки так,
+ * чтобы как можно больше фигур стояло на узлах своей стихии.
+ * Король всегда остаётся в заднем ряду. Без совпадения фигура встаёт поближе к своему
+ * обычному месту: пешки — в переднем ряду, остальные — в заднем.
+ */
+export function arrangeOnNodes(s: GameState, owner: PlayerId, army: Action[]): Action[] {
+  const [backRow, pawnRow] = owner === 0 ? [7, 6] : [0, 1];
+  const items = army
+    .filter((a): a is Extract<Action, { type: 'place' }> => a.type === 'place')
+    .map((a) => ({ defId: a.defId, def: getDef(a.defId), x: a.x, y: a.y }));
+  const squares: Pos[] = [];
+  for (const y of [backRow, pawnRow]) for (let x = 0; x < 8; x++) squares.push({ x, y });
+  const key = (p: Pos) => p.y * 8 + p.x;
+  const allowed = (i: number, p: Pos) => items[i].def.type !== 'K' || p.y === backRow;
+  const natural = (i: number) => (items[i].def.type === 'P' ? pawnRow : backRow);
+  // Чем меньше, тем лучше: свой ряд, затем близость к обычному столбцу.
+  const preference = (i: number, p: Pos) => (p.y === natural(i) ? 0 : 100) + Math.abs(p.x - items[i].x);
+  const byPreference = (i: number, list: Pos[]) => [...list].sort((a, b) => preference(i, a) - preference(i, b));
+
+  const assigned = new Map<number, Pos>(); // фигура → клетка
+  const owners = new Map<number, number>(); // клетка → фигура
+
+  // Король без подходящего узла в заднем ряду — сразу на своё обычное место.
+  const king = items.findIndex((it) => it.def.type === 'K');
+  const kingMatches = king >= 0 && squares.some((p) => p.y === backRow && s.nodes[p.y][p.x] === items[king].def.element);
+  if (king >= 0 && !kingMatches) {
+    const p = byPreference(king, squares.filter((q) => allowed(king, q)))[0];
+    assigned.set(king, p);
+    owners.set(key(p), king);
+  }
+
+  // Максимальное паросочетание «фигура — узел своей стихии» (алгоритм Куна).
+  const matchSquares = (i: number) =>
+    byPreference(i, squares.filter((p) => allowed(i, p) && s.nodes[p.y][p.x] === items[i].def.element));
+  const tryAssign = (i: number, seen: Set<number>): boolean => {
+    for (const p of matchSquares(i)) {
+      const k = key(p);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const holder = owners.get(k);
+      if (holder === undefined || (holder !== king && tryAssign(holder, seen))) {
+        assigned.set(i, p);
+        owners.set(k, i);
+        return true;
+      }
+    }
+    return false;
+  };
+  const order = items.map((_, i) => i).sort((a, b) => (a === king ? -1 : b === king ? 1 : 0));
+  for (const i of order) if (!assigned.has(i)) tryAssign(i, new Set());
+
+  // Остальные — на свободные клетки поближе к обычному месту.
+  for (const i of order) {
+    if (assigned.has(i)) continue;
+    const p = byPreference(i, squares.filter((q) => allowed(i, q) && !owners.has(key(q))))[0];
+    assigned.set(i, p);
+    owners.set(key(p), i);
+  }
+  return items.map((it, i) => ({ type: 'place', defId: it.defId, ...assigned.get(i)! }));
 }
 
 /** Мана, которую игрок получит в начале своего хода при текущей позиции. */
