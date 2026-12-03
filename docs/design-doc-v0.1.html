@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Магические шахматы — концепт-документ v0.1</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+* { box-sizing: border-box; }
+body { font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1d1d22; }
+h1 { font-size: 26pt; margin: 0 0 4pt; letter-spacing: -0.5px; }
+h2 { font-size: 15pt; margin: 20pt 0 6pt; padding-bottom: 3pt; border-bottom: 2px solid #4b3f8f; color: #2b2360; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; color: #2b2360; break-after: avoid; }
+p { margin: 4pt 0 6pt; }
+ul, ol { margin: 4pt 0 6pt; padding-left: 18pt; }
+li { margin: 2pt 0; }
+.cover { padding: 30mm 0 10mm; border-bottom: 3px solid #4b3f8f; margin-bottom: 14pt; }
+.subtitle { font-size: 13pt; color: #555; margin-bottom: 18pt; }
+.meta td { padding: 2pt 12pt 2pt 0; vertical-align: top; }
+.meta td:first-child { color: #777; }
+.box { border: 1px solid #d6d1ee; background: #f6f4fd; border-radius: 6px; padding: 8pt 11pt; margin: 8pt 0; break-inside: avoid; }
+.box.warn { border-color: #ecd59a; background: #fffaea; }
+.box b.t { display: block; margin-bottom: 2pt; color: #2b2360; }
+.tag { display: inline-block; font-size: 8pt; font-weight: 600; padding: 0 5pt; border-radius: 3px; vertical-align: 1px; }
+.tag.ok { background: #dff3e4; color: #1d6b34; }
+.tag.prop { background: #e5e2f7; color: #3a2f86; }
+.tag.open { background: #fdecc8; color: #8a5a00; }
+table.data { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.5pt; break-inside: auto; }
+table.data th, table.data td { border: 1px solid #d9d7e3; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+table.data th { background: #ece9f7; font-weight: 600; }
+table.data tr { break-inside: avoid; }
+td.num { text-align: center; font-weight: 600; }
+td.em { font-size: 15pt; text-align: center; }
+table.creatures td:first-child { white-space: nowrap; }
+.figure { break-inside: avoid; margin: 8pt 0 10pt; }
+.caption { font-size: 9pt; color: #666; margin-top: 4pt; }
+table.board { border-collapse: collapse; margin: 0 auto; }
+table.board th { font-size: 8.5pt; color: #888; font-weight: 500; width: 16pt; }
+table.board td.cell { width: 42pt; height: 42pt; border: 1px solid #fff; position: relative; text-align: center; vertical-align: middle; }
+table.board td.setup-blue { box-shadow: inset 0 -3px 0 #3a6fd8; }
+table.board td.setup-red { box-shadow: inset 0 3px 0 #d84a3a; }
+.node { position: absolute; top: 2pt; left: 3pt; font-size: 9pt; opacity: 0.85; }
+.piece { display: inline-block; width: 28pt; height: 28pt; line-height: 26pt; border-radius: 50%; font-size: 16pt; background: #fff; margin-top: 6pt; }
+.piece.blue { border: 2.5px solid #3a6fd8; }
+.piece.red { border: 2.5px solid #d84a3a; }
+.piece.match { box-shadow: 0 0 0 2.5px #f2b705; }
+.pats { display: flex; flex-wrap: wrap; gap: 10pt; justify-content: flex-start; break-inside: avoid; }
+.pat { width: 98pt; }
+.pat-title { font-weight: 600; font-size: 9pt; margin-bottom: 3pt; }
+.pat-note { font-size: 8pt; color: #666; margin-top: 2pt; }
+table.mini { border-collapse: collapse; }
+table.mini td { width: 13pt; height: 13pt; border: 1px solid #ddd; text-align: center; font-size: 8pt; padding: 0; }
+table.mini td.me { background: #2b2360; color: #fff; }
+table.mini td.move { background: #8fd19e; }
+table.mini td.jump { background: #f2b705; }
+table.mini td.attack { background: #f19a8c; }
+.legend span { display: inline-block; margin-right: 12pt; font-size: 9pt; }
+.sw { display: inline-block; width: 10pt; height: 10pt; vertical-align: -1px; margin-right: 3pt; border: 1px solid #aaa; }
+.q { counter-increment: q; }
+ol.questions > li { margin: 5pt 0; }
+.page-break { break-before: page; }
+.footer-note { margin-top: 18pt; font-size: 9pt; color: #777; border-top: 1px solid #ddd; padding-top: 6pt; }
+</style></head><body>
+
+<div class="cover">
+  <h1>Магические шахматы</h1>
+  <div class="subtitle">Концепт-документ v0.1 — черновик для обсуждения</div>
+  <table class="meta">
+    <tr><td>Дата</td><td>3 декабря 2026</td></tr>
+    <tr><td>Статус</td><td>Идея и правила прототипа. Кода игры пока нет.</td></tr>
+    <tr><td>Рабочее название</td><td>«Магические шахматы» (финальное название не выбрано)</td></tr>
+    <tr><td>Для кого</td><td>Второй разработчик: прочитать и оставить замечания</td></tr>
+  </table>
+</div>
+
+<div class="box">
+  <b class="t">Как читать и комментировать</b>
+  Разделы пронумерованы — в замечаниях удобно ссылаться на номер (например, «5.2: …»).
+  Пометки в тексте:
+  <span class="tag ok">РЕШЕНО</span> — договорились, но можно оспорить;
+  <span class="tag prop">ПРЕДЛОЖЕНИЕ</span> — вариант, который ещё не утверждён;
+  <span class="tag open">ОТКРЫТО</span> — вопрос без ответа, нужно ваше мнение.
+  Все числа (HP, атака, стоимость) — стартовые и будут меняться после тестов. Полный список вопросов — в разделе 12.
+</div>
+
+<h2>1. Идея в двух словах</h2>
+<p>Пошаговая дуэль двух игроков на шахматном поле 8×8. Вместо шахматных фигур — магические существа восьми стихий.
+У каждого существа свой рисунок хода (как у шахматной фигуры), здоровье, атака и личные способности.</p>
+<p>Главная особенность — <b>узлы силы</b>: каждая клетка поля принадлежит одной из стихий. Существо, стоящее на клетке своей стихии,
+приносит хозяину ману и бьёт сильнее. Поэтому каждый ход — это выбор между позицией, экономикой и атакой, а заклинания, которые
+сдвигают и меняют местами фигуры, бьют по экономике соперника.</p>
+<ul>
+  <li><b>Платформа:</b> браузер, в будущем — сетевой режим (игрок против игрока).</li>
+  <li><b>Длительность партии:</b> ориентир 10–15 минут <span class="tag prop">ПРЕДЛОЖЕНИЕ</span></li>
+  <li><b>Ближайшая цель:</b> прототип, где один человек играет за обе стороны и проверяет баланс. Без сети и без ИИ.</li>
+</ul>
+
+<h2>2. Источники вдохновения</h2>
+<p>Изучали две старые карточные дуэли магов от одного автора: <b>Astral Masters</b> (2004) и <b>Spectromancer</b> (более поздняя игра того же автора, сделанная вместе с Ричардом Гарфилдом, создателем Magic: The Gathering).
+Там два мага выставляют существ в ряд слотов друг напротив друга, а заклинания питаются маной стихий, которая растёт каждый ход.</p>
+<table class="data">
+  <thead><tr><th>Что берём как идею</th><th>Что делаем по-своему</th></tr></thead>
+  <tbody>
+    <tr><td>Несколько стихий с отдельными запасами маны</td><td>Мана растёт не сама, а от позиции фигур на поле (узлы силы)</td></tr>
+    <tr><td>Существа с HP, атакой и способностями</td><td>Поле 8×8 вместо ряда слотов; у каждого существа свой рисунок хода</td></tr>
+    <tr><td>Эффекты, зависящие от соседей и позиции</td><td>Нет отдельного «мага-игрока» и отдельных карт-заклинаний: вся магия — способности фигур</td></tr>
+    <tr><td>Школы с разным стилем игры</td><td>Свои 8 стихий, свои существа, свой мир</td></tr>
+  </tbody>
+</table>
+<div class="box warn"><b class="t">Важно</b>Названия, арт, тексты карт и сеттинг этих игр не копируем — только общие идеи механик.</div>
+
+<h2>3. Поле и узлы силы</h2>
+<h3>3.1. Поле <span class="tag ok">РЕШЕНО</span></h3>
+<ul>
+  <li>Поле 8×8. Синий игрок внизу, красный вверху (цвета условные).</li>
+  <li>У каждого игрока 2 своих ряда для начальной расстановки (как в шахматах): синий — ряды 1–2, красный — ряды 7–8.</li>
+  <li>Можно занять все 16 клеток, можно оставить часть свободными.</li>
+</ul>
+<h3>3.2. Узлы силы <span class="tag ok">РЕШЕНО</span></h3>
+<ul>
+  <li>Каждая клетка поля — узел одной из 8 стихий.</li>
+  <li>Каждый ряд — <b>случайная перестановка всех 8 стихий</b>: в каждом ряду каждая стихия встречается ровно один раз.</li>
+  <li>Раскладка генерируется перед партией, до расстановки фигур: игроки видят узлы и расставляют армию с их учётом.</li>
+</ul>
+<h3>3.3. Честность раскладки <span class="tag prop">ПРЕДЛОЖЕНИЕ</span></h3>
+<p>Если генерировать все 8 рядов случайно, одному игроку может достаться более удобная раскладка. Предложение: случайно генерируется
+только верхняя половина (4 ряда), а нижняя — её зеркальное отражение. Тогда у обоих игроков одинаковые узлы на одинаковом расстоянии. На схеме ниже — именно такой вариант.</p>
+
+<div class="figure">
+<table class="board"><tr><th></th><th>a</th><th>b</th><th>c</th><th>d</th><th>e</th><th>f</th><th>g</th><th>h</th></tr><tr><th>8</th><td class="cell setup-red" style="background:#f6c2b0"><span class="node">🔥</span></td><td class="cell setup-red" style="background:#fbf4d6"><span class="node">☀️</span><span class="piece red match">😇</span></td><td class="cell setup-red" style="background:#dccba8"><span class="node">⛰️</span></td><td class="cell setup-red" style="background:#b5d4f4"><span class="node">💧</span></td><td class="cell setup-red" style="background:#f0e2a8"><span class="node">⏳</span></td><td class="cell setup-red" style="background:#c4bdcf"><span class="node">💀</span></td><td class="cell setup-red" style="background:#d7ece8"><span class="node">🌪️</span></td><td class="cell setup-red" style="background:#e6cdf1"><span class="node">🎭</span></td></tr><tr><th>7</th><td class="cell setup-red" style="background:#d7ece8"><span class="node">🌪️</span><span class="piece red match">🦅</span></td><td class="cell setup-red" style="background:#b5d4f4"><span class="node">💧</span></td><td class="cell setup-red" style="background:#e6cdf1"><span class="node">🎭</span></td><td class="cell setup-red" style="background:#f0e2a8"><span class="node">⏳</span></td><td class="cell setup-red" style="background:#f6c2b0"><span class="node">🔥</span><span class="piece red match">😈</span></td><td class="cell setup-red" style="background:#dccba8"><span class="node">⛰️</span></td><td class="cell setup-red" style="background:#fbf4d6"><span class="node">☀️</span></td><td class="cell setup-red" style="background:#c4bdcf"><span class="node">💀</span></td></tr><tr><th>6</th><td class="cell" style="background:#c4bdcf"><span class="node">💀</span></td><td class="cell" style="background:#e6cdf1"><span class="node">🎭</span></td><td class="cell" style="background:#f6c2b0"><span class="node">🔥</span></td><td class="cell" style="background:#fbf4d6"><span class="node">☀️</span></td><td class="cell" style="background:#b5d4f4"><span class="node">💧</span></td><td class="cell" style="background:#d7ece8"><span class="node">🌪️</span></td><td class="cell" style="background:#dccba8"><span class="node">⛰️</span></td><td class="cell" style="background:#f0e2a8"><span class="node">⏳</span></td></tr><tr><th>5</th><td class="cell" style="background:#f0e2a8"><span class="node">⏳</span></td><td class="cell" style="background:#dccba8"><span class="node">⛰️</span></td><td class="cell" style="background:#c4bdcf"><span class="node">💀</span></td><td class="cell" style="background:#d7ece8"><span class="node">🌪️</span></td><td class="cell" style="background:#e6cdf1"><span class="node">🎭</span></td><td class="cell" style="background:#f6c2b0"><span class="node">🔥</span></td><td class="cell" style="background:#b5d4f4"><span class="node">💧</span></td><td class="cell" style="background:#fbf4d6"><span class="node">☀️</span></td></tr><tr><th>4</th><td class="cell" style="background:#f0e2a8"><span class="node">⏳</span></td><td class="cell" style="background:#dccba8"><span class="node">⛰️</span></td><td class="cell" style="background:#c4bdcf"><span class="node">💀</span></td><td class="cell" style="background:#d7ece8"><span class="node">🌪️</span></td><td class="cell" style="background:#e6cdf1"><span class="node">🎭</span></td><td class="cell" style="background:#f6c2b0"><span class="node">🔥</span></td><td class="cell" style="background:#b5d4f4"><span class="node">💧</span></td><td class="cell" style="background:#fbf4d6"><span class="node">☀️</span></td></tr><tr><th>3</th><td class="cell" style="background:#c4bdcf"><span class="node">💀</span></td><td class="cell" style="background:#e6cdf1"><span class="node">🎭</span></td><td class="cell" style="background:#f6c2b0"><span class="node">🔥</span></td><td class="cell" style="background:#fbf4d6"><span class="node">☀️</span></td><td class="cell" style="background:#b5d4f4"><span class="node">💧</span></td><td class="cell" style="background:#d7ece8"><span class="node">🌪️</span></td><td class="cell" style="background:#dccba8"><span class="node">⛰️</span></td><td class="cell" style="background:#f0e2a8"><span class="node">⏳</span></td></tr><tr><th>2</th><td class="cell setup-blue" style="background:#d7ece8"><span class="node">🌪️</span></td><td class="cell setup-blue" style="background:#b5d4f4"><span class="node">💧</span></td><td class="cell setup-blue" style="background:#e6cdf1"><span class="node">🎭</span><span class="piece blue">🗿</span></td><td class="cell setup-blue" style="background:#f0e2a8"><span class="node">⏳</span></td><td class="cell setup-blue" style="background:#f6c2b0"><span class="node">🔥</span></td><td class="cell setup-blue" style="background:#dccba8"><span class="node">⛰️</span></td><td class="cell setup-blue" style="background:#fbf4d6"><span class="node">☀️</span></td><td class="cell setup-blue" style="background:#c4bdcf"><span class="node">💀</span></td></tr><tr><th>1</th><td class="cell setup-blue" style="background:#f6c2b0"><span class="node">🔥</span><span class="piece blue match">🦎</span></td><td class="cell setup-blue" style="background:#fbf4d6"><span class="node">☀️</span></td><td class="cell setup-blue" style="background:#dccba8"><span class="node">⛰️</span></td><td class="cell setup-blue" style="background:#b5d4f4"><span class="node">💧</span><span class="piece blue match">🧜</span></td><td class="cell setup-blue" style="background:#f0e2a8"><span class="node">⏳</span></td><td class="cell setup-blue" style="background:#c4bdcf"><span class="node">💀</span></td><td class="cell setup-blue" style="background:#d7ece8"><span class="node">🌪️</span></td><td class="cell setup-blue" style="background:#e6cdf1"><span class="node">🎭</span></td></tr></table>
+<div class="caption" style="text-align:center">
+Пример раскладки. Значок в углу клетки — стихия узла. Синяя/красная черта — зоны расстановки.
+Золотое кольцо — фигура стоит на узле своей стихии (даёт ману и +1 к атаке). Например: Саламандра 🦎 на a1 стоит на Огне — совпадение;
+Голем 🗿 на c2 стоит на Иллюзии — совпадения нет.
+</div>
+</div>
+
+<h2>4. Стихии <span class="tag ok">РЕШЕНО</span></h2>
+<p>Восемь стихий: Огонь, Вода, Воздух, Земля, Смерть, Свет, Время, Иллюзия. Они образуют 4 пары противоположностей —
+это задел под будущие механики (например, контр-заклинания или повышенный урон по противоположной стихии).</p>
+<table class="data"><thead><tr><th>Стихия</th><th>Характер (по стартовому набору)</th><th>Противоположность</th></tr></thead><tbody><tr><td style="background:#f6c2b0">🔥 <b>Огонь</b></td><td>урон, в том числе по площади; стрелки</td><td>Вода</td></tr><tr><td style="background:#b5d4f4">💧 <b>Вода</b></td><td>лечение, отталкивание фигур</td><td>Огонь</td></tr><tr><td style="background:#d7ece8">🌪️ <b>Воздух</b></td><td>скорость, полёт, перемещение чужих фигур</td><td>Земля</td></tr><tr><td style="background:#dccba8">⛰️ <b>Земля</b></td><td>прочность, броня, удар по области вокруг</td><td>Воздух</td></tr><tr><td style="background:#c4bdcf">💀 <b>Смерть</b></td><td>возрождение, вытягивание жизни</td><td>Свет</td></tr><tr><td style="background:#fbf4d6">☀️ <b>Свет</b></td><td>защита: щиты, ответный удар</td><td>Смерть</td></tr><tr><td style="background:#f0e2a8">⏳ <b>Время</b></td><td>темп: лишние действия, заморозка</td><td>Иллюзия</td></tr><tr><td style="background:#e6cdf1">🎭 <b>Иллюзия</b></td><td>обмен местами, обман</td><td>Время</td></tr></tbody></table>
+
+<h2>5. Экономика маны</h2>
+<h3>5.1. Правила <span class="tag ok">РЕШЕНО</span></h3>
+<ul>
+  <li>У каждого игрока 8 отдельных запасов маны — по одному на стихию. В начале партии все запасы равны <b>0</b>.</li>
+  <li>В начале своего хода игрок получает <b>+1 мана стихии X за каждую свою фигуру стихии X, стоящую на узле X</b>.
+      Фигура на узле чужой стихии маны не даёт.</li>
+  <li>Мана копится между ходами (не сгорает) и тратится на способности фигур этой стихии.</li>
+</ul>
+<h3>5.2. Бонус совпадения <span class="tag ok">РЕШЕНО</span></h3>
+<p>Фигура, стоящая на узле своей стихии, получает <b>+1 к атаке</b>.</p>
+<h3>5.3. Следствия, которые стоит проверить</h3>
+<ul>
+  <li><b>Естественный баланс армии.</b> В двух рядах расстановки каждая стихия встречается ровно 2 раза. Даже если взять 16 огненных существ,
+      на старте ману будут давать максимум 2 из них. Остальным придётся идти по полю искать огненные узлы — а это тратит ходы.
+      Смешанная армия может с первого хода получать до 16 маны за ход, но понемногу в каждой стихии.</li>
+  <li><b>Позиция против наступления.</b> Стоять на своём узле выгодно (мана и сила), но выигрывает тот, кто атакует.</li>
+  <li><b>Сбить с узла — значит ударить по экономике.</b> Способности, которые двигают фигуры (Вода, Воздух, Иллюзия), становятся оружием против маны соперника.</li>
+  <li><b>Снежный ком</b> <span class="tag open">ОТКРЫТО</span>: кто теряет фигуры, теряет и доход маны, и отставание может быстро стать необратимым. Смотрим в тестах.</li>
+</ul>
+
+<h2>6. Армия и расстановка</h2>
+<ul>
+  <li><span class="tag ok">РЕШЕНО</span> В прототипе игрок сам выбирает существ из полного набора — любых, в любом количестве, хоть все 16 одной стихии.</li>
+  <li><span class="tag ok">РЕШЕНО</span> В будущем появятся режимы с другими правилами набора: случайный набор, случайный набор из заранее собранной колоды и т. п.</li>
+  <li><span class="tag open">ОТКРЫТО</span> Порядок расстановки: по очереди, одновременно вслепую или сначала один, потом другой.</li>
+  <li><span class="tag open">ОТКРЫТО</span> Позже: способности и свойства, позволяющие создавать существ прямо на поле по ходу боя.</li>
+</ul>
+
+<h2>7. Ход и бой</h2>
+<h3>7.1. Действие за ход <span class="tag ok">РЕШЕНО</span></h3>
+<p>Игроки ходят по очереди. В начале хода начисляется мана (раздел 5). Затем игрок делает <b>ровно одно</b> действие одной своей фигурой:</p>
+<ol>
+  <li><b>Переместиться</b> по своему рисунку хода (без атаки).</li>
+  <li><b>Атаковать</b> — фигура остаётся на месте и бьёт врага в пределах своей дальности.</li>
+  <li><b>Применить способность</b> — заплатив ману своей стихии.</li>
+</ol>
+<p>Можно пропустить ход <span class="tag prop">ПРЕДЛОЖЕНИЕ</span>.</p>
+
+<h3>7.2. Рисунки хода</h3>
+<p>У каждого существа свой рисунок хода, как у шахматных фигур. Ходить можно только на пустую клетку. Фигура не проходит сквозь другие фигуры,
+если у неё нет свойства <b>«Полёт»</b> (или это «Конь», который прыгает всегда).</p>
+<div class="figure">
+<div class="pats"><div class="pat"><div class="pat-title">Ферзь 1 («король»)</div><table class="mini"><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="move"></td><td class="move"></td><td class="move"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="move"></td><td class="me">●</td><td class="move"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="move"></td><td class="move"></td><td class="move"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr></table><div class="pat-note">1 клетка в любую сторону</div></div><div class="pat"><div class="pat-title">Ферзь 2</div><table class="mini"><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="move"></td><td class=""></td><td class="move"></td><td class=""></td><td class="move"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="move"></td><td class="move"></td><td class="move"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="move"></td><td class="move"></td><td class="me">●</td><td class="move"></td><td class="move"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="move"></td><td class="move"></td><td class="move"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="move"></td><td class=""></td><td class="move"></td><td class=""></td><td class="move"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr></table><div class="pat-note">до 2 клеток по прямой или диагонали</div></div><div class="pat"><div class="pat-title">Ладья 2</div><table class="mini"><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class="move"></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class="move"></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="move"></td><td class="move"></td><td class="me">●</td><td class="move"></td><td class="move"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class="move"></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class="move"></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr></table><div class="pat-note">до 2 клеток по прямой</div></div><div class="pat"><div class="pat-title">Слон 2</div><table class="mini"><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="move"></td><td class=""></td><td class=""></td><td class=""></td><td class="move"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="move"></td><td class=""></td><td class="move"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class="me">●</td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="move"></td><td class=""></td><td class="move"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="move"></td><td class=""></td><td class=""></td><td class=""></td><td class="move"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr></table><div class="pat-note">до 2 клеток по диагонали</div></div><div class="pat"><div class="pat-title">Конь</div><table class="mini"><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="jump"></td><td class=""></td><td class="jump"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="jump"></td><td class=""></td><td class=""></td><td class=""></td><td class="jump"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class="me">●</td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="jump"></td><td class=""></td><td class=""></td><td class=""></td><td class="jump"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class="jump"></td><td class=""></td><td class="jump"></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr></table><div class="pat-note">буквой «Г», перепрыгивает фигуры</div></div></div>
+<div class="legend caption"><span><i class="sw" style="background:#8fd19e"></i>куда может пойти</span><span><i class="sw" style="background:#f2b705"></i>прыжок</span><span><i class="sw" style="background:#2b2360"></i>фигура</span>
+«Ферзь N», «Ладья N», «Слон N» — как шахматные фигуры, но не дальше N клеток. Есть и «Ладья 1», «Ладья 3», «Ферзь 3» — по тому же принципу.</div>
+</div>
+
+<h3>7.3. Атака <span class="tag ok">РЕШЕНО</span></h3>
+<ul>
+  <li>Обычная атака — по любой из <b>8 соседних клеток</b>, включая диагонали (дальность 1).</li>
+  <li>Существа со свойством дальности бьют дальше: дальность N — квадрат вокруг фигуры радиусом N. Стрелку другие фигуры не мешают <span class="tag prop">ПРЕДЛОЖЕНИЕ</span></li>
+  <li>Урон = атака фигуры (+1, если она стоит на узле своей стихии). Цель теряет столько HP; при 0 HP фигура погибает и снимается с поля.</li>
+  <li>Цель <b>не отвечает</b> на атаку, если у неё нет свойства «Ответный удар».</li>
+</ul>
+<div class="figure"><div class="pats"><div class="pat"><div class="pat-title">Атака, дальность 1</div><table class="mini"><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr><tr><td class=""></td><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class=""></td></tr><tr><td class=""></td><td class="attack"></td><td class="me">●</td><td class="attack"></td><td class=""></td></tr><tr><td class=""></td><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class=""></td></tr><tr><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr></table><div class="pat-note">8 соседних клеток</div></div><div class="pat"><div class="pat-title">Атака, дальность 2</div><table class="mini"><tr><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class="attack"></td></tr><tr><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class="attack"></td></tr><tr><td class="attack"></td><td class="attack"></td><td class="me">●</td><td class="attack"></td><td class="attack"></td></tr><tr><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class="attack"></td></tr><tr><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class="attack"></td><td class="attack"></td></tr></table><div class="pat-note">квадрат 5×5 (стрелки)</div></div></div></div>
+
+<h3>7.4. Способности <span class="tag ok">РЕШЕНО</span></h3>
+<ul>
+  <li>Отдельных карт-заклинаний нет. Вся магия — <b>личные способности и свойства фигур</b>. У фигуры может быть несколько способностей и свойств.</li>
+  <li><b>Способность</b> — активное действие за ману стихии существа (тратит действие хода).</li>
+  <li><b>Свойство</b> — работает само, постоянно (броня, полёт, ответный удар, дальность).</li>
+  <li><b>Урон по своим</b> от площадных способностей (например, «Огненное дыхание», «Землетрясение») — <b>опция правил</b>: включается или выключается в настройках партии. Проверим оба варианта.</li>
+</ul>
+
+<h2>8. Победа <span class="tag ok">РЕШЕНО</span></h2>
+<p>Пока одно условие: <b>уничтожить все фигуры соперника</b>. Другие условия (удержание узлов, прорыв на последний ряд и т. п.) добавим позже.</p>
+<div class="box warn"><b class="t">Риск: затяжной эндшпиль</b>
+Если у обоих осталось по одной быстрой фигуре, погоня может стать бесконечной. Понадобится правило: лимит ходов, сужение поля, правило ничьей и т. п. <span class="tag open">ОТКРЫТО</span></div>
+
+<h2>9. Стартовый набор существ</h2>
+<p>16 существ, по 2 на стихию. В каждой стихии один <b>боец</b> (крепкий, простой) и один <b>маг</b> (хрупкий, с активной способностью) <span class="tag ok">РЕШЕНО</span>.
+Числа — первая прикидка.</p>
+<p><b>Обозначения:</b> <b>жирным</b> — свойство (работает всегда), <i>курсивом</i> — способность (стоимость в мане своей стихии). Радиус считается как в «квадрате» вокруг фигуры (диагонали тоже).</p>
+<table class="data creatures"><thead><tr><th>Стихия</th><th></th><th>Существо</th><th>Роль</th><th>HP</th><th>Атк</th><th>Ход</th><th>Свойства и способности</th></tr></thead><tbody><tr><td style="background:#f6c2b0">🔥 Огонь</td><td class="em">😈</td><td><b>Огненный бес</b></td><td>боец</td><td class="num">3</td><td class="num">2</td><td>Ферзь 1</td><td><b>Стрелок</b>: атакует на дальность 2.</td></tr><tr><td style="background:#f6c2b0">🔥 Огонь</td><td class="em">🦎</td><td><b>Саламандра</b></td><td>маг</td><td class="num">5</td><td class="num">2</td><td>Ладья 2</td><td><i>Огненное дыхание</i> (3🔥): 2 урона каждой фигуре на линии из 3 клеток в выбранном направлении.</td></tr><tr><td style="background:#b5d4f4">💧 Вода</td><td class="em">🧜</td><td><b>Ундина</b></td><td>маг</td><td class="num">4</td><td class="num">1</td><td>Ферзь 1</td><td><i>Исцеление</i> (2💧): +3 HP своей фигуре в радиусе 2 (не выше максимума).</td></tr><tr><td style="background:#b5d4f4">💧 Вода</td><td class="em">🌊</td><td><b>Водяной элементаль</b></td><td>боец</td><td class="num">6</td><td class="num">2</td><td>Ладья 3</td><td><i>Волна</i> (3💧): отталкивает соседнего врага на 2 клетки от себя. Если он упирается в фигуру или край поля — получает 1 урон.</td></tr><tr><td style="background:#d7ece8">🌪️ Воздух</td><td class="em">🪽</td><td><b>Гарпия</b></td><td>маг</td><td class="num">3</td><td class="num">2</td><td>Конь</td><td><i>Порыв</i> (2🌪️): сдвигает любую фигуру (свою или чужую) в радиусе 3 на 1 клетку.</td></tr><tr><td style="background:#d7ece8">🌪️ Воздух</td><td class="em">🦅</td><td><b>Грозовой орёл</b></td><td>боец</td><td class="num">4</td><td class="num">2</td><td>Ферзь 3, летает</td><td><b>Полёт</b>: пролетает над фигурами. <i>Молния</i> (3🌪️): 3 урона врагу в радиусе 4.</td></tr><tr><td style="background:#dccba8">⛰️ Земля</td><td class="em">🗿</td><td><b>Каменный голем</b></td><td>боец</td><td class="num">9</td><td class="num">3</td><td>Ладья 1</td><td><b>Броня 1</b>: каждый полученный удар слабее на 1.</td></tr><tr><td style="background:#dccba8">⛰️ Земля</td><td class="em">⛏️</td><td><b>Гном-геомант</b></td><td>маг</td><td class="num">5</td><td class="num">2</td><td>Ферзь 1</td><td><i>Землетрясение</i> (3⛰️): 1 урон каждой фигуре вокруг себя (8 клеток).</td></tr><tr><td style="background:#c4bdcf">💀 Смерть</td><td class="em">💀</td><td><b>Скелет-воин</b></td><td>боец</td><td class="num">3</td><td class="num">2</td><td>Ферзь 1</td><td><b>Восстание</b>: при первой гибели остаётся на поле с 1 HP.</td></tr><tr><td style="background:#c4bdcf">💀 Смерть</td><td class="em">🧙</td><td><b>Некромант</b></td><td>маг</td><td class="num">4</td><td class="num">1</td><td>Ферзь 1</td><td><i>Высасывание жизни</i> (3💀): 2 урона врагу в радиусе 3, сам лечится на 2.</td></tr><tr><td style="background:#e6cdf1">🎭 Иллюзия</td><td class="em">👻</td><td><b>Морок</b></td><td>боец</td><td class="num">2</td><td class="num">1</td><td>Ферзь 2</td><td><i>Подмена</i> (2🎭): меняется местами со своей фигурой в радиусе 4.</td></tr><tr><td style="background:#e6cdf1">🎭 Иллюзия</td><td class="em">🎭</td><td><b>Иллюзионист</b></td><td>маг</td><td class="num">3</td><td class="num">1</td><td>Ферзь 1</td><td><i>Морок разума</i> (3🎭): меняет местами две вражеские фигуры в радиусе 3.</td></tr><tr><td style="background:#f0e2a8">⏳ Время</td><td class="em">⏳</td><td><b>Хронист</b></td><td>маг</td><td class="num">3</td><td class="num">1</td><td>Ферзь 1</td><td><i>Ускорение</i> (4⏳): своя фигура в радиусе 2 сразу делает дополнительное перемещение или атаку.</td></tr><tr><td style="background:#f0e2a8">⏳ Время</td><td class="em">⌛</td><td><b>Страж времени</b></td><td>боец</td><td class="num">5</td><td class="num">2</td><td>Ферзь 1</td><td><i>Стазис</i> (3⏳): вражеская фигура в радиусе 3 на свой следующий ход не может действовать, но и не получает урона.</td></tr><tr><td style="background:#fbf4d6">☀️ Свет</td><td class="em">🛡️</td><td><b>Паладин</b></td><td>боец</td><td class="num">6</td><td class="num">2</td><td>Ладья 2</td><td><b>Ответный удар</b>: если его атаковали с клетки в пределах его дальности, бьёт в ответ.</td></tr><tr><td style="background:#fbf4d6">☀️ Свет</td><td class="em">😇</td><td><b>Жрица света</b></td><td>маг</td><td class="num">3</td><td class="num">1</td><td>Слон 2</td><td><i>Щит света</i> (2☀️): своя фигура в радиусе 3 полностью поглощает следующий удар.</td></tr></tbody></table>
+<h3>9.1. Замысел набора</h3>
+<ul>
+  <li><b>Вода и Воздух двигают фигуры, Иллюзия меняет их местами.</b> Сбитая с узла фигура перестаёт давать ману и теряет +1 к атаке — так магия связана с экономикой.</li>
+  <li><b>Огонь и Земля</b> — урон по площади; если урон по своим включён, это требует расчёта.</li>
+  <li><b>Свет и Время</b> — защита и темп. <b>Смерть</b> — живучесть за счёт врага.</li>
+</ul>
+
+<h2>10. Технологии <span class="tag prop">ПРЕДЛОЖЕНИЕ</span></h2>
+<table class="data">
+  <thead><tr><th>Часть</th><th>Предложение</th><th>Почему</th></tr></thead>
+  <tbody>
+    <tr><td>Язык</td><td>TypeScript везде</td><td>Один язык на клиенте и сервере; общий код правил</td></tr>
+    <tr><td>Движок правил</td><td>Отдельный модуль без графики: «состояние + действие → новое состояние»</td><td>Используется и клиентом, и сервером; легко тестировать; даёт повторы партий и основу для ИИ-бота</td></tr>
+    <tr><td>Прототип</td><td>React + обычная HTML-сетка, Vite</td><td>Быстрее всего менять интерфейс и числа во время тестов баланса</td></tr>
+    <tr><td>Финальная графика</td><td>2D — PixiJS; 3D — Babylon.js или Three.js</td><td>Выбор позже. Благодаря отдельному движку правил графику можно заменить, не трогая логику</td></tr>
+    <tr><td>Сервер</td><td>Node.js + Colyseus</td><td>Готовые комнаты, подбор соперников, синхронизация, переподключение. Сервер проверяет каждый ход, поэтому сжульничать с клиента нельзя</td></tr>
+    <tr><td>Данные</td><td>PostgreSQL (аккаунты, рейтинг, история); Redis позже</td><td>Стандартный надёжный набор</td></tr>
+    <tr><td>Хостинг</td><td>Один VPS или Fly.io на старте</td><td>Дёшево, достаточно для начала</td></tr>
+  </tbody>
+</table>
+
+<h2>11. План работ</h2>
+<ol>
+  <li><b>Правила на бумаге</b> — этот документ. Собираем замечания, закрываем открытые вопросы.</li>
+  <li><b>Прототип для тестов баланса</b>: один человек за обе стороны, простая графика (клетки и значки), отладочная панель (правка маны и HP, отмена хода, лог), все числа в одном файле настроек.</li>
+  <li><b>Итерации баланса</b>: играем, правим числа и способности, выбрасываем то, что не работает. Самый важный этап.</li>
+  <li><b>ИИ-соперник</b> для одиночной игры.</li>
+  <li><b>Сетевой режим</b>: аккаунты, подбор соперников, рейтинг.</li>
+  <li><b>Финальная графика</b>, звук, анимации.</li>
+</ol>
+
+<h2>12. Открытые вопросы</h2>
+<p>Здесь особенно ждём мнения второго разработчика.</p>
+<ol class="questions">
+  <li><b>Первый ход.</b> Кто ходит первым и нужна ли компенсация второму игроку (например, стартовая мана)?</li>
+  <li><b>Зеркальная раскладка узлов</b> (3.3) — принимаем или ищем другой способ честной генерации?</li>
+  <li><b>Снежный ком</b> (5.3): нужна ли защита отстающего — например, небольшой базовый доход маны?</li>
+  <li><b>Затяжной эндшпиль</b> (8): лимит ходов, сужение поля или другое условие?</li>
+  <li><b>Порядок расстановки</b> (6): по очереди, одновременно вслепую, или сначала один игрок?</li>
+  <li><b>Стрелки</b> (7.3): мешают ли фигуры на линии выстрела?</li>
+  <li><b>Урон по своим</b> (7.4): опция партии — или лучше отдельное свойство конкретной способности?</li>
+  <li><b>Мана</b>: нужен ли потолок запаса? Может ли мана одной стихии оплачивать способности другой (например, 2 к 1)?</li>
+  <li><b>Пропуск хода</b> (7.1): разрешать ли?</li>
+  <li><b>Противоположные стихии</b> (4): какую механику на них повесить?</li>
+  <li><b>Создание существ на поле</b> по ходу боя (6): как это должно работать?</li>
+  <li><b>Набор существ</b> (9): что заменить, что добавить, какие числа сразу кажутся неверными?</li>
+</ol>
+
+<h2>13. Отложено на потом</h2>
+<ul>
+  <li>Режимы игры (случайный набор, колоды) и другие условия победы.</li>
+  <li>Коллекция существ, прогрессия игрока, монетизация.</li>
+  <li>ИИ-соперник, рейтинг, турниры.</li>
+  <li>Сеттинг, визуальный стиль, финальное название.</li>
+</ul>
+
+</body></html>
