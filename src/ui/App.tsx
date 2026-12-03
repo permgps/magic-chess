@@ -18,6 +18,7 @@ import {
   standardArmyActions,
   type AbilityId,
   type Action,
+  type AiResult,
   type GameState,
   type Piece,
   type PieceType,
@@ -27,12 +28,46 @@ import {
 import { Board, type CellMarks } from './Board';
 import { ManaTable, PieceInfo } from './BattlePanel';
 import { HelpContent, Modal, SettingsForm } from './Modals';
+import type { AiRequest, AiResponse } from './aiWorker';
 import { downloadText, loadAutosave, logAsText, parseSave, saveAutosave, serializeState } from './storage';
 import { SetupPanel, type SetupTab } from './SetupPanel';
 import './styles.css';
 
 const NO_MARKS: CellMarks = { moves: [], targets: [], ability: [], chosen: [] };
 const randomSeed = () => Math.floor(Math.random() * 1_000_000_000);
+
+/** Ход сейчас за компьютером (в бою или при расстановке). */
+function aiControls(st: GameState): boolean {
+  const { vsAi, aiPlayer } = st.settings;
+  if (!vsAi) return false;
+  return (st.phase === 'battle' && st.current === aiPlayer) || (st.phase === 'setup' && st.setupPlayer === aiPlayer);
+}
+
+/** Клетки, затронутые действием, — чтобы подсветить ход компьютера. */
+function actionCells(st: GameState, a: Action): Pos[] {
+  const from = (id: number) => {
+    const pc = pieceById(st, id);
+    return pc ? [{ x: pc.x, y: pc.y }] : [];
+  };
+  switch (a.type) {
+    case 'move':
+      return [...from(a.pieceId), { x: a.x, y: a.y }];
+    case 'attack':
+      return [...from(a.pieceId), ...from(a.targetId)];
+    case 'ability':
+      return [...from(a.pieceId), ...a.targets];
+    default:
+      return [];
+  }
+}
+
+function pickRandom(type: PieceType): string {
+  const options = PIECE_DEFS.filter((d) => d.type === type);
+  return options[Math.floor(Math.random() * options.length)].id;
+}
+
+const AI_TIME_MS = 5000;
+const AI_MIN_DELAY_MS = 500;
 
 interface AbilityMode {
   id: AbilityId;
@@ -50,8 +85,75 @@ export function App() {
   const [ability, setAbility] = useState<AbilityMode | null>(null);
   const [modal, setModal] = useState<'settings' | 'help' | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [thinking, setThinking] = useState(false);
+  const [aiInfo, setAiInfo] = useState<AiResult | null>(null);
+  const [lastAi, setLastAi] = useState<Pos[]>([]);
+  const worker = useRef<Worker | null>(null);
+  const requestId = useRef(0);
+  const aiTurn = aiControls(state);
 
   useEffect(() => saveAutosave(state), [state]);
+
+  /** Применить действия компьютера, если за это время позиция не изменилась (не было «Отменить»). */
+  function applyAi(base: GameState, actions: Action[], cells: Pos[]) {
+    setHistory((h) => {
+      if (h[h.length - 1] !== base) return h;
+      let next = base;
+      try {
+        for (const a of actions) next = applyAction(next, a);
+      } catch (e) {
+        console.error('Компьютер предложил недопустимое действие', e);
+        return h;
+      }
+      return [...h, next];
+    });
+    setLastAi(cells);
+  }
+
+  // Ход компьютера.
+  useEffect(() => {
+    if (!aiControls(state)) return;
+    const id = ++requestId.current;
+    const base = state;
+    if (base.phase === 'setup') {
+      const t = setTimeout(() => {
+        const owner = base.setupPlayer;
+        const clear: Action[] = base.pieces
+          .filter((p) => p.owner === owner)
+          .map((p) => ({ type: 'remove', x: p.x, y: p.y }));
+        const army = arrangeOnNodes(base, owner, standardArmyActions(owner, pickRandom));
+        applyAi(base, [...clear, ...army, { type: 'finishSetup' }], []);
+      }, 300);
+      return () => clearTimeout(t);
+    }
+    const w = (worker.current ??= new Worker(new URL('./aiWorker.ts', import.meta.url), { type: 'module' }));
+    const started = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setThinking(true);
+    w.onmessage = (e: MessageEvent<AiResponse>) => {
+      if (e.data.id !== requestId.current) return;
+      timer = setTimeout(() => {
+        if (id !== requestId.current) return;
+        setThinking(false);
+        const r = e.data.result;
+        if (!r) {
+          setError(`Компьютер не смог выбрать ход: ${e.data.error ?? 'неизвестная ошибка'}`);
+          return;
+        }
+        setAiInfo(r);
+        applyAi(base, [r.action], actionCells(base, r.action));
+      }, Math.max(0, AI_MIN_DELAY_MS - (Date.now() - started)));
+    };
+    const req: AiRequest = { id, state: { ...base, log: [] }, depth: base.settings.aiDepth, timeMs: AI_TIME_MS };
+    w.postMessage(req);
+    return () => {
+      requestId.current++;
+      if (timer) clearTimeout(timer);
+      setThinking(false);
+    };
+  }, [state]);
+
+  useEffect(() => () => worker.current?.terminate(), []);
 
   async function loadFile(file: File) {
     try {
@@ -86,19 +188,32 @@ export function App() {
   }
 
   function undo() {
-    setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
+    // Против компьютера откатываемся до своего хода (ходы компьютера пропускаем).
+    setHistory((h) => {
+      if (h.length < 2) return h;
+      let n = h.slice(0, -1);
+      while (n.length > 1 && aiControls(n[n.length - 1])) n = n.slice(0, -1);
+      return n;
+    });
+    setLastAi([]);
     resetUi();
+  }
+
+  function toggleAi() {
+    dispatch({ type: 'setSettings', settings: { vsAi: !state.settings.vsAi } });
   }
 
   function newGame() {
     setHistory([createGame({ seed: randomSeed(), settings: state.settings })]);
+    setLastAi([]);
+    setAiInfo(null);
     resetUi();
   }
 
   // Во время дополнительного действия выбрана только «ускоренная» фигура.
   const activeId = state.bonus ? state.bonus.pieceId : selectedId;
   const selected = activeId !== null ? pieceById(state, activeId) ?? null : null;
-  const canCommand = !!selected && state.phase === 'battle' && selected.owner === state.current;
+  const canCommand = !!selected && state.phase === 'battle' && selected.owner === state.current && !aiTurn;
 
   const marks = useMemo<CellMarks>(() => {
     if (!selected || !canCommand) return NO_MARKS;
@@ -125,6 +240,10 @@ export function App() {
 
   function onCellClick(p: Pos) {
     const pc = pieceAt(state, p);
+    if (aiTurn) {
+      setSelectedId(pc ? pc.id : null);
+      return;
+    }
     if (state.phase === 'setup') {
       if (pc) dispatch({ type: 'remove', ...p });
       else dispatch({ type: 'place', defId: placeDefId, ...p });
@@ -167,10 +286,6 @@ export function App() {
   }
 
   // ---------- расстановка
-  function pickRandom(type: PieceType): string {
-    const options = PIECE_DEFS.filter((d) => d.type === type);
-    return options[Math.floor(Math.random() * options.length)].id;
-  }
   function pickFromTab(type: PieceType, index: number): string {
     const options = tab === 'plain' ? PLAIN_DEFS.filter((d) => d.type === type) : PIECE_DEFS.filter((d) => d.element === tab && d.type === type);
     return options[index % options.length].id;
@@ -193,11 +308,11 @@ export function App() {
         <button className="btn" onClick={newGame} title="Новая партия">
           🆕 <span className="lbl">Новая партия</span>
         </button>
-        <button className="btn" onClick={() => downloadText(`magic-chess-turn${state.turn}.json`, serializeState(state))}>
-          💾 <span className="lbl">Сохранить</span>
+        <button className="btn" title="Сохранить позицию в файл" onClick={() => downloadText(`magic-chess-turn${state.turn}.json`, serializeState(state))}>
+          💾 <span className="lbl lbl2">Сохранить</span>
         </button>
-        <button className="btn" onClick={() => fileInput.current?.click()}>
-          📂 <span className="lbl">Загрузить</span>
+        <button className="btn" title="Загрузить позицию из файла" onClick={() => fileInput.current?.click()}>
+          📂 <span className="lbl lbl2">Загрузить</span>
         </button>
         <input
           ref={fileInput}
@@ -210,8 +325,15 @@ export function App() {
             e.target.value = '';
           }}
         />
-        <button className="btn" onClick={() => downloadText(`magic-chess-log-turn${state.turn}.txt`, logAsText(state))}>
-          📜 <span className="lbl">Лог в файл</span>
+        <button className="btn" title="Скачать лог партии" onClick={() => downloadText(`magic-chess-log-turn${state.turn}.txt`, logAsText(state))}>
+          📜 <span className="lbl lbl2">Лог в файл</span>
+        </button>
+        <button
+          className={`btn ${state.settings.vsAi ? 'active' : ''}`}
+          onClick={toggleAi}
+          title={state.settings.vsAi ? 'Играем против компьютера — нажмите, чтобы играть вдвоём' : 'Играть против компьютера'}
+        >
+          🤖 <span className="lbl">{state.settings.vsAi ? 'Компьютер: вкл' : 'Против компьютера'}</span>
         </button>
         <button className="btn" onClick={() => setModal('settings')} title="Настройки партии">
           ⚙️
@@ -220,7 +342,7 @@ export function App() {
           ❓ <span className="lbl">Правила</span>
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · v0.6</span>
+        <span className="hint">прототип · v0.7</span>
       </div>
 
       <div className="layout">
@@ -230,6 +352,7 @@ export function App() {
             selectedId={activeId}
             marks={marks}
             onCellClick={onCellClick}
+            lastMove={lastAi}
             onHover={(pc) => setHovered(pc)}
           />
         </div>
@@ -240,7 +363,10 @@ export function App() {
         )}
 
         <div className="panel">
-          {state.phase === 'setup' && (
+          {state.phase === 'setup' && aiTurn && (
+            <div className={`turn-banner p${state.setupPlayer}`}>🤖 Компьютер расставляет фигуры…</div>
+          )}
+          {state.phase === 'setup' && !aiTurn && (
             <SetupPanel
               state={state}
               tab={tab}
@@ -267,6 +393,8 @@ export function App() {
           {state.phase === 'battle' && (
             <div className={`turn-banner p${state.current}`}>
               Ход {state.turn}: {PLAYER_NAME[state.current]}
+              {state.settings.vsAi && (state.current === state.settings.aiPlayer ? ' — компьютер' : ' — вы')}
+              {thinking && <div className="bonus-note">🤖 Компьютер думает…</div>}
               {state.bonus && <div className="bonus-note">Дополнительное действие: {state.bonus.allow === 'move' ? 'только ход' : state.bonus.allow === 'attack' ? 'только атака' : 'ход или атака'}</div>}
             </div>
           )}
@@ -295,12 +423,15 @@ export function App() {
               />
               {state.phase === 'battle' && (
                 <div className="row">
-                  <button className="btn" onClick={() => dispatch({ type: 'skip' }) && resetUi()}>
+                  <button className="btn" disabled={aiTurn} onClick={() => dispatch({ type: 'skip' }) && resetUi()}>
                     {state.bonus ? 'Завершить ход' : 'Пропустить ход'}
                   </button>
                   <span className="hint">
                     Зелёная точка — ход, красный круг — атака, фиолетовая рамка — цель способности. Золотое кольцо —
                     фигура на узле своей стихии.
+                    {state.settings.vsAi && ' Оранжевая рамка — последний ход компьютера.'}
+                    {aiInfo &&
+                      ` Компьютер просчитал ${aiInfo.depth} ${aiInfo.depth === 1 ? 'действие' : 'действия'} вперёд за ${(aiInfo.ms / 1000).toFixed(1)} с${aiInfo.ties > 1 ? `, выбрал случайно из ${aiInfo.ties} равных` : ''}.`}
                   </span>
                 </div>
               )}

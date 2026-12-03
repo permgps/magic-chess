@@ -85,5 +85,8 @@ export const DEFAULT_SETTINGS: Settings = {
   mirrorNodes: true,
   startMana: 3,
   kingIncome: true,
+  vsAi: false,
+  aiPlayer: 1,
+  aiDepth: 4,
   firstPlayer: 0,
 };

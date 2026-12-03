@@ -14,11 +14,13 @@ interface Props {
   marks: CellMarks;
   onCellClick: (p: Pos) => void;
   onHover: (piece: Piece | null, cell: Pos | null) => void;
+  /** Клетки последнего хода компьютера. */
+  lastMove?: Pos[];
 }
 
 const has = (list: Pos[], x: number, y: number) => list.some((p) => p.x === x && p.y === y);
 
-export function Board({ state, selectedId, marks, onCellClick, onHover }: Props) {
+export function Board({ state, selectedId, marks, onCellClick, onHover, lastMove = [] }: Props) {
   const zone = state.phase === 'setup' ? setupRows(state.setupPlayer) : [];
   const cells = [];
   for (let y = 0; y < BOARD_SIZE; y++) {
@@ -31,6 +33,7 @@ export function Board({ state, selectedId, marks, onCellClick, onHover }: Props)
       if (has(marks.targets, x, y)) cls.push('target');
       if (has(marks.ability, x, y)) cls.push('ability');
       if (has(marks.chosen, x, y)) cls.push('chosen');
+      if (has(lastMove, x, y)) cls.push('last');
       cells.push(
         <div
           key={`${x}-${y}`}

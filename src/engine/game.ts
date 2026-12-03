@@ -210,11 +210,29 @@ export function incomePreview(s: GameState, player: PlayerId): Mana {
 }
 
 /**
+ * Быстрая копия состояния (в разы быстрее structuredClone — важно для перебора компьютера).
+ * Все изменяемые части копируются; nodes и записи лога только заменяются целиком, их можно разделять.
+ */
+export function cloneState(s: GameState): GameState {
+  return {
+    ...s,
+    pieces: s.pieces.map((p) => ({ ...p })),
+    log: s.log.slice(),
+    settings: { ...s.settings },
+    mana: [{ ...s.mana[0] }, { ...s.mana[1] }],
+    pending: s.pending.map((p) => ({ ...p })),
+    limbo: s.limbo.map((l) => ({ ...l, piece: { ...l.piece } })),
+    bonus: s.bonus ? { ...s.bonus } : null,
+    acted: s.acted.slice(),
+  };
+}
+
+/**
  * Применить действие. Не меняет исходное состояние, возвращает новое.
  * Бросает RuleError, если действие нарушает правила.
  */
 export function applyAction(state: GameState, action: Action): GameState {
-  const s = structuredClone(state);
+  const s = cloneState(state);
 
   switch (action.type) {
     case 'place': {
@@ -244,7 +262,9 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
 
     case 'setSettings': {
-      if (s.phase !== 'setup') throw new RuleError('Настройки можно менять только до боя');
+      // Настройки компьютера можно менять и в бою; остальные — только до боя.
+      const aiOnly = Object.keys(action.settings).every((k) => k === 'vsAi' || k === 'aiPlayer' || k === 'aiDepth');
+      if (s.phase !== 'setup' && !aiOnly) throw new RuleError('Настройки можно менять только до боя');
       const mirrorChanged =
         action.settings.mirrorNodes !== undefined && action.settings.mirrorNodes !== s.settings.mirrorNodes;
       s.settings = { ...s.settings, ...action.settings };

@@ -22,6 +22,40 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 export function SettingsForm({ settings, onChange }: { settings: Settings; onChange: (s: Partial<Settings>) => void }) {
   return (
     <div className="settings">
+      <h3>Противник</h3>
+      <label>
+        <input type="checkbox" checked={settings.vsAi} onChange={(e) => onChange({ vsAi: e.target.checked })} /> Играть
+        против компьютера
+      </label>
+      <label>
+        Компьютер играет за:{' '}
+        <select
+          value={settings.aiPlayer}
+          onChange={(e) => onChange({ aiPlayer: Number(e.target.value) as PlayerId })}
+          disabled={!settings.vsAi}
+        >
+          <option value={1}>Красных (вы — синие, ходите первыми)</option>
+          <option value={0}>Синих</option>
+        </select>
+      </label>
+      <label>
+        Сила (на сколько действий вперёд считает):{' '}
+        <select
+          value={settings.aiDepth}
+          onChange={(e) => onChange({ aiDepth: Number(e.target.value) })}
+          disabled={!settings.vsAi}
+        >
+          <option value={1}>1 — новичок, мгновенно</option>
+          <option value={2}>2 — слабый, мгновенно</option>
+          <option value={3}>3 — средний, ≈0,3 с</option>
+          <option value={4}>4 — сильный, ≈1–2 с (по умолчанию)</option>
+        </select>
+      </label>
+      <p className="hint">
+        Компьютер перебирает все свои и ваши ответные действия на выбранную глубину и выбирает случайно один из лучших
+        вариантов. Если не успевает за 5 с, берёт результат меньшей глубины. Этот блок можно менять и во время боя.
+      </p>
+      <h3>Правила партии</h3>
       <label>
         <input
           type="checkbox"
@@ -112,6 +146,11 @@ export function HelpContent() {
         <li>💠 щит, ✨ мираж, 🧊 стазис, ⛓️ задержка, 🙈 ослепление, 🩸 проклятие, ⏱️ отложенный урон.</li>
         <li>В карточке фигуры зелёное «+1» рядом с атакой — бонус; наведите или нажмите на него, чтобы узнать причину.</li>
         <li>Значки стихий в таблице маны нажимаются — откроется описание стихии.</li>
+      </ul>
+      <h3>Против компьютера</h3>
+      <ul>
+        <li>Кнопка «🤖 Против компьютера» включает режим: компьютер сам расставит свою армию и будет отвечать на ваши ходы. За кого он играет и насколько далеко считает — в ⚙️ настройках.</li>
+        <li>«Отменить» против компьютера возвращает к вашему предыдущему ходу. Последний ход компьютера обведён оранжевой рамкой.</li>
       </ul>
       <h3>Для тестов</h3>
       <ul>

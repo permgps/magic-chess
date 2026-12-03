@@ -9,3 +9,4 @@ export * from './combat';
 export * from './abilities';
 export * from './game';
 export * from './rng';
+export * from './ai';

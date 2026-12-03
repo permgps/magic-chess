@@ -158,3 +158,24 @@ describe('случайная армия на своих узлах', () => {
     expect(better).toBeGreaterThan(30);
   });
 });
+
+describe('копия состояния', () => {
+  it('cloneState совпадает с глубокой копией и не разделяет изменяемые части', async () => {
+    const { cloneState } = await import('./game');
+    const s = battle([['fire_king', 0, 'e1'], ['K', 1, 'e8'], ['R', 1, 'a8']]);
+    s.pending.push({ targetId: 1, amount: 1, onTurnOf: 1, sourceId: 0, label: 'x' });
+    s.bonus = { pieceId: 0, allow: 'any' };
+    const c = cloneState(s);
+    expect(c).toEqual(structuredClone(s));
+    c.pieces[0].hp = 99;
+    c.mana[0].fire = 99;
+    c.pending[0].amount = 99;
+    c.bonus!.allow = 'move';
+    c.settings.startMana = 99;
+    expect(s.pieces[0].hp).not.toBe(99);
+    expect(s.mana[0].fire).not.toBe(99);
+    expect(s.pending[0].amount).toBe(1);
+    expect(s.bonus.allow).toBe('any');
+    expect(s.settings.startMana).not.toBe(99);
+  });
+});

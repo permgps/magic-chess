@@ -76,6 +76,12 @@ export interface Settings {
   startMana: number;
   /** Король каждый ход приносит +1 ману своей стихии. */
   kingIncome: boolean;
+  /** Режим «против компьютера» (движок правил его не использует — это для интерфейса). */
+  vsAi: boolean;
+  /** За кого играет компьютер. */
+  aiPlayer: PlayerId;
+  /** Глубина перебора: на сколько действий вперёд считает компьютер. */
+  aiDepth: number;
   firstPlayer: PlayerId;
 }
 
