@@ -47,8 +47,8 @@ export function SettingsForm({ settings, onChange }: { settings: Settings; onCha
         >
           <option value={1}>1 — новичок, мгновенно</option>
           <option value={2}>2 — слабый, мгновенно</option>
-          <option value={3}>3 — средний, ≈0,3 с</option>
-          <option value={4}>4 — сильный, ≈1–2 с (по умолчанию)</option>
+          <option value={3}>3 — средний, ≈0,1 с</option>
+          <option value={4}>4 — сильный, ≈0,5–1 с (по умолчанию)</option>
         </select>
       </label>
       <p className="hint">

@@ -4,8 +4,7 @@
  */
 import { abilityError, abilityTargets, ABILITIES } from './abilities';
 import { applyAction } from './game';
-import { chebyshev } from './board';
-import { attackTargets, effectiveArmor, effectiveAtk, legalMoves, onOwnNode, pieceById } from './movement';
+import { attackTargets, legalMoves, pieceById } from './movement';
 import { getDef } from './pieces';
 import type { Action, GameState, Piece, PlayerId, Pos } from './types';
 
@@ -45,46 +44,109 @@ export function legalActions(s: GameState): Action[] {
 const TYPE_VALUE: Record<string, number> = { K: 0, Q: 9, R: 5, B: 3.5, N: 3.5, P: 1.2, S: 0.3 };
 const WIN = 100_000;
 
-function pieceValue(s: GameState, pc: Piece): number {
+/**
+ * Оценка должна быть быстрой — её считают в каждом листе перебора (десятки тысяч раз за ход).
+ * Поэтому поле раскладывается в массив 8×8 один раз, а атака и броня берутся упрощённо
+ * (без аур); точные правила всё равно проверяет перебор через applyAction.
+ */
+function pieceValue(s: GameState, pc: Piece, defValue: number): number {
   if (pc.type === 'S') return TYPE_VALUE.S;
-  const def = getDef(pc.defId);
-  let v = TYPE_VALUE[pc.type] * 1.5;
-  v += pc.hp * 0.6 + effectiveAtk(s, pc) * 0.5 + effectiveArmor(s, pc) * 0.6;
-  v += pc.mirage * 0.6 + (pc.shield ? 0.8 : 0) + def.abilities.length * 0.3;
-  if (onOwnNode(s, pc)) v += 0.2;
+  const match = pc.element !== null && s.nodes[pc.y]?.[pc.x] === pc.element;
+  let v = defValue;
+  v += pc.hp * 0.6 + (pc.atk - pc.curse + (match ? 1 : 0)) * 0.5 + pc.armor * 0.6;
+  v += pc.mirage * 0.6 + (pc.shield ? 0.8 : 0);
+  if (match) v += 0.2;
   if (pc.type === 'K') v += 30 + pc.hp * 1.5; // король: его HP — это расстояние до поражения
   return v;
+}
+
+const DEF_VALUE = new Map<string, number>();
+function defValue(defId: string): number {
+  let v = DEF_VALUE.get(defId);
+  if (v === undefined) {
+    const def = getDef(defId);
+    v = TYPE_VALUE[def.type] * 1.5 + def.abilities.length * 0.3;
+    DEF_VALUE.set(defId, v);
+  }
+  return v;
+}
+
+/** Сколько вражеских фигур (и есть ли король) под обычной атакой фигуры pc — по карте поля. */
+function threatsOf(grid: (Piece | undefined)[], pc: Piece): { count: number; king: boolean } {
+  const rule = getDef(pc.defId).attack;
+  let count = 0;
+  let king = false;
+  const hit = (t: Piece | undefined) => {
+    if (t && t.owner !== pc.owner) {
+      if (t.type === 'K') king = true;
+      else count++;
+    }
+  };
+  const line = (dx: number, dy: number, range: number) => {
+    for (let n = 1; n <= range; n++) {
+      const x = pc.x + dx * n;
+      const y = pc.y + dy * n;
+      if (x < 0 || x > 7 || y < 0 || y > 7) return;
+      const t = grid[y * 8 + x];
+      if (t) return hit(t);
+    }
+  };
+  switch (rule.kind) {
+    case 'line':
+      for (const d of rule.dirs) line(d.dx, d.dy, rule.range);
+      break;
+    case 'jump':
+      for (const d of rule.offsets) {
+        const x = pc.x + d.dx;
+        const y = pc.y + d.dy;
+        if (x >= 0 && x < 8 && y >= 0 && y < 8) hit(grid[y * 8 + x]);
+      }
+      break;
+    case 'forward': {
+      const f = pc.owner === 0 ? -1 : 1;
+      for (const dx of [-1, 0, 1]) line(dx, f, rule.range);
+      break;
+    }
+  }
+  return { count, king };
 }
 
 /** Оценка позиции с точки зрения игрока me (больше — лучше). */
 export function evaluate(s: GameState, me: PlayerId): number {
   if (s.phase === 'over') return s.winner === me ? WIN : -WIN;
+  const grid: (Piece | undefined)[] = new Array(64);
+  const kings: (Piece | undefined)[] = [undefined, undefined];
+  for (const pc of s.pieces) {
+    grid[pc.y * 8 + pc.x] = pc;
+    if (pc.type === 'K') kings[pc.owner] = pc;
+  }
   let score = 0;
-  const side = (owner: PlayerId) => (owner === me ? 1 : -1);
-  for (const pc of s.pieces) score += side(pc.owner) * pieceValue(s, pc);
-  for (const l of s.limbo) score += side(l.piece.owner) * pieceValue(s, l.piece);
-  for (const p of [0, 1] as const) {
-    const total = Object.values(s.mana[p]).reduce((a, b) => a + b, 0);
-    score += side(p) * Math.min(total, 20) * 0.04;
+  const threatW = s.current === me ? 0.35 : 0.2;
+  for (const pc of s.pieces) {
+    const sign = pc.owner === me ? 1 : -1;
+    score += sign * pieceValue(s, pc, defValue(pc.defId));
+    if (pc.type === 'S' || pc.type === 'K') continue;
+    // Натиск: ближе к вражескому королю — лучше.
+    const enemyKing = kings[pc.owner === 0 ? 1 : 0];
+    if (enemyKing) score += sign * (7 - Math.max(Math.abs(pc.x - enemyKing.x), Math.abs(pc.y - enemyKing.y))) * 0.4;
   }
-  // Натиск: фигуры ближе к вражескому королю и вражеские фигуры под ударом — лучше.
-  for (const p of [0, 1] as const) {
-    const enemyKing = s.pieces.find((k) => k.type === 'K' && k.owner !== p);
-    for (const pc of s.pieces) {
-      if (pc.owner !== p || pc.type === 'S' || pc.type === 'K') continue;
-      if (enemyKing) score += side(p) * (7 - chebyshev(pc, enemyKing)) * 0.4;
-    }
-  }
-  const threats = s.current === me ? 0.35 : 0.2;
+  // Вражеские фигуры под ударом у того, кто сейчас ходит.
   for (const pc of s.pieces) {
     if (pc.type === 'S' || pc.owner !== s.current) continue;
-    for (const t of attackTargets(s, pc)) {
-      score += side(pc.owner) * (t.type === 'K' ? 1.5 : threats);
-    }
+    const t = threatsOf(grid, pc);
+    const sign = pc.owner === me ? 1 : -1;
+    score += sign * (t.count * threatW + (t.king ? 1.5 : 0));
+  }
+  for (const l of s.limbo) score += (l.piece.owner === me ? 1 : -1) * pieceValue(s, l.piece, defValue(l.piece.defId));
+  for (const p of [0, 1] as const) {
+    const m = s.mana[p];
+    let total = 0;
+    for (const k in m) total += m[k as keyof typeof m];
+    score += (p === me ? 1 : -1) * Math.min(total, 20) * 0.04;
   }
   for (const d of s.pending) {
     const t = pieceById(s, d.targetId);
-    if (t) score -= side(t.owner) * d.amount * (t.type === 'K' ? 4 : 0.6);
+    if (t) score -= (t.owner === me ? 1 : -1) * d.amount * (t.type === 'K' ? 4 : 0.6);
   }
   return score;
 }
