@@ -122,3 +122,15 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .mana td { font-variant-numeric: tabular-nums; }
 .help h3 { margin-bottom: 4px; }
 .help p, .help li { font-size: 14px; }
+
+/* ---------- рисунки фигур ---------- */
+.piece .art { width: 74%; height: 74%; }
+.piece .art.glyph { width: auto; height: auto; }
+.piece .tp { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 15px; min-width: 15px; text-align: center; background: #fff; border-radius: 8px; border: 1px solid currentColor; padding: 0 2px; }
+.art-tile { position: relative; float: left; display: flex; align-items: center; justify-content: center; border-radius: 8px; margin: 0 8px 4px 0; color: #2a2335; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.art-tile .art { width: 80%; height: 80%; }
+.art-tile .art.glyph { width: auto; height: auto; font-size: 26px; }
+.art-tile .tp { position: absolute; bottom: -4px; right: -4px; font-size: 12px; line-height: 16px; min-width: 16px; text-align: center; background: #fff; border-radius: 8px; border: 1px solid #bbb; }
+.pal-item { overflow: hidden; }
+.card.info::after { content: ''; display: block; clear: both; }
+.credits { font-size: 12px; color: var(--muted); }

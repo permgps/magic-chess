@@ -1,5 +1,6 @@
 import { effectiveAtk, ELEMENT_INFO, onOwnNode, type GameState, type Piece } from '../engine';
 import { GLYPH, statuses } from './format';
+import { PieceArt } from './PieceArt';
 
 export function PieceView({ piece, state }: { piece: Piece; state: GameState }) {
   if (piece.type === 'S') {
@@ -16,7 +17,8 @@ export function PieceView({ piece, state }: { piece: Piece; state: GameState }) 
   const icons = statuses(state, piece).map((s) => s.icon).join('');
   return (
     <div className={`piece p${piece.owner} ${match ? 'match' : ''}`}>
-      {GLYPH[piece.type]}
+      <PieceArt defId={piece.defId} />
+      {piece.element && <span className="tp">{GLYPH[piece.type]}</span>}
       {piece.element && <span className="el">{ELEMENT_INFO[piece.element].icon}</span>}
       {icons && <span className="st">{icons}</span>}
       <span className="atk">{effectiveAtk(state, piece)}</span>

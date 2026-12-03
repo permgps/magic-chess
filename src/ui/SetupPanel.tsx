@@ -10,7 +10,8 @@ import {
   type Element,
   type GameState,
 } from '../engine';
-import { abilityLines, attackText, GLYPH, moveText } from './format';
+import { abilityLines, attackText, moveText } from './format';
+import { ArtTile } from './PieceArt';
 
 export type SetupTab = Element | 'plain';
 
@@ -64,7 +65,7 @@ export function SetupPanel(p: Props) {
                 onClick={() => p.onPick(d.id)}
                 title={[moveText(d.move), d.text, ...abilityLines(d)].filter(Boolean).join('\n')}
               >
-                <span className="gl">{GLYPH[d.type]}</span>
+                <ArtTile defId={d.id} size={48} />
                 <span className="nm">{d.name}</span>
                 <div className="sub">
                   HP {d.hp} · Атк {d.atk}

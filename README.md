@@ -26,3 +26,6 @@ npm test        # тесты движка правил (включая 30 слу
 npm run build   # сборка в dist/
 ```
 Каждый push в `main` автоматически выкладывается на GitHub Pages.
+
+## Рисунки
+Рисунки фигур — иконки [game-icons.net](https://game-icons.net) по лицензии [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); авторы: Lorc, Delapouite, Caro Asercion, Skoll, Kier Heyl. Какая иконка у какой фигуры — в `docs/art-sources.txt`; после правки списка запустите `python3 docs/gen_art.py`.

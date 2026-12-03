@@ -16,7 +16,8 @@ import {
   type Piece,
   type PlayerId,
 } from '../engine';
-import { attackText, GLYPH, moveText, statuses } from './format';
+import { attackText, moveText, statuses } from './format';
+import { ArtTile } from './PieceArt';
 
 export function ManaTable({
   state,
@@ -99,8 +100,9 @@ export function PieceInfo({ state, piece, canCommand, activeAbility, prompt, onA
   return (
     <div className="card info">
       <h3>Фигура</h3>
+      <ArtTile defId={piece.defId} size={84} />
       <div className="title">
-        {GLYPH[piece.type]} {def.name}{' '}
+        {def.name}{' '}
         <span className="hint">
           ({piece.element ? ELEMENT_INFO[piece.element].icon + ' ' : ''}
           {PLAYER_NAME[piece.owner].toLowerCase()})

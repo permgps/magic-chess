@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PlayerId, Settings } from '../engine';
+import { ART } from './art';
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
@@ -103,6 +104,18 @@ export function HelpContent() {
         <li>«Сохранить» — файл с позицией; его можно загрузить и повторить ситуацию. «Лог» — текст партии для замечаний.</li>
         <li>Партия сохраняется в браузере автоматически и восстанавливается после перезагрузки страницы.</li>
       </ul>
+      <h3>Рисунки</h3>
+      <p className="credits">
+        Рисунки фигур — иконки с{' '}
+        <a href="https://game-icons.net" target="_blank" rel="noreferrer">
+          game-icons.net
+        </a>{' '}
+        по лицензии{' '}
+        <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
+          CC BY 3.0
+        </a>
+        . Авторы: {[...new Set(Object.values(ART).map((a) => a.author))].sort().join(', ')}.
+      </p>
     </div>
   );
 }
