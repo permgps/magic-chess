@@ -23,7 +23,10 @@ export function parseSave(text: string): GameState {
   if (!Array.isArray(s.pieces) || !Array.isArray(s.nodes) || !s.mana || !s.settings) {
     throw new Error('Сохранение повреждено');
   }
+  // Сохранения до v0.4 (без kingIncome) — переводим на новые правила маны.
+  const old = s.settings && !('kingIncome' in s.settings);
   s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
+  if (old) s.settings.startMana = DEFAULT_SETTINGS.startMana;
   for (const pc of s.pieces) if (!hasDef(pc.defId)) throw new Error(`Неизвестная фигура в сохранении: ${pc.defId}`);
   return s;
 }
