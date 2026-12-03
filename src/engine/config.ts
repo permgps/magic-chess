@@ -1,14 +1,15 @@
 import { ALL_DIRS, DIAG, KNIGHT_JUMPS, ORTHO, type Offset } from './board';
-import type { PieceType } from './types';
+import type { PieceType, Settings } from './types';
 
 /** Как фигура перемещается. */
 export type MoveRule =
-  /** По линиям в заданных направлениях, не дальше range, не сквозь фигуры. */
-  | { kind: 'line'; dirs: Offset[]; range: number }
+  /** По линиям, не дальше range; без полёта — не сквозь фигуры. */
+  | { kind: 'line'; dirs: Offset[]; range: number; fly?: boolean }
   /** Прыжком на заданные смещения (конь). */
   | { kind: 'jump'; offsets: Offset[] }
-  /** Пешка: вперёд на 1, со своего исходного ряда — до firstMoveRange. */
-  | { kind: 'pawn'; firstMoveRange: number };
+  /** Пешка: вперёд на range, со своего исходного ряда — на firstRange; diagonal — ещё и по диагоналям вперёд на 1. */
+  | { kind: 'pawn'; range: number; firstRange: number; diagonal?: boolean; fly?: boolean }
+  | { kind: 'none' };
 
 /** Кого фигура может атаковать. */
 export type AttackRule =
@@ -16,8 +17,9 @@ export type AttackRule =
   | { kind: 'line'; dirs: Offset[]; range: number }
   /** Клетки, куда фигура может прыгнуть. */
   | { kind: 'jump'; offsets: Offset[] }
-  /** Фиксированные клетки; dy > 0 означает «вперёд» для владельца. */
-  | { kind: 'forwardCells'; offsets: Offset[] };
+  /** Вперёд и по диагоналям вперёд до первой фигуры, не дальше range (пешки). */
+  | { kind: 'forward'; range: number }
+  | { kind: 'none' };
 
 export interface TypeTemplate {
   name: string;
@@ -56,16 +58,31 @@ export const TYPE_TEMPLATES: Record<PieceType, TypeTemplate> = {
   },
   P: {
     name: 'Пешка', hp: 2, atk: 1,
-    move: { kind: 'pawn', firstMoveRange: 2 },
-    attack: {
-      kind: 'forwardCells',
-      offsets: [{ dx: -1, dy: 1 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }],
-    },
+    move: { kind: 'pawn', range: 1, firstRange: 2 },
+    attack: { kind: 'forward', range: 1 },
+  },
+  S: {
+    name: 'Камень', hp: 4, atk: 0,
+    move: { kind: 'none' },
+    attack: { kind: 'none' },
   },
 };
 
 /** Шахматная квота: максимум фигур каждого типа в армии. */
-export const ARMY_QUOTA: Record<PieceType, number> = { K: 1, Q: 1, R: 2, B: 2, N: 2, P: 8 };
+export const ARMY_QUOTA: Record<PieceType, number> = { K: 1, Q: 1, R: 2, B: 2, N: 2, P: 8, S: 0 };
 
 /** Минимум фигур каждого типа, без которого нельзя закончить расстановку. */
-export const ARMY_REQUIRED: Record<PieceType, number> = { K: 1, Q: 0, R: 0, B: 0, N: 0, P: 0 };
+export const ARMY_REQUIRED: Record<PieceType, number> = { K: 1, Q: 0, R: 0, B: 0, N: 0, P: 0, S: 0 };
+
+/** Бонус к атаке за стояние на узле своей стихии. */
+export const MATCH_ATTACK_BONUS = 1;
+
+/** Мана за фигуру на узле своей стихии. */
+export const MATCH_INCOME = 1;
+
+export const DEFAULT_SETTINGS: Settings = {
+  friendlyFire: true,
+  mirrorNodes: true,
+  startMana: 0,
+  firstPlayer: 0,
+};

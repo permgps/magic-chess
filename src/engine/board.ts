@@ -72,3 +72,30 @@ export function sq(name: string): Pos {
 export function squareName(p: Pos): string {
   return String.fromCharCode('a'.charCodeAt(0) + p.x) + (BOARD_SIZE - p.y);
 }
+
+/** Расстояние «по квадрату» (диагонали считаются за 1). */
+export function chebyshev(a: Pos, b: Pos): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+/** 8 соседних клеток в пределах поля. */
+export function neighbors(p: Pos): Pos[] {
+  return ALL_DIRS.map((d) => ({ x: p.x + d.dx, y: p.y + d.dy })).filter(inBounds);
+}
+
+/** Все клетки поля в радиусе r (без самой клетки). */
+export function cellsInRadius(p: Pos, r: number): Pos[] {
+  const out: Pos[] = [];
+  for (let y = p.y - r; y <= p.y + r; y++) {
+    for (let x = p.x - r; x <= p.x + r; x++) {
+      const c = { x, y };
+      if (inBounds(c) && !(x === p.x && y === p.y)) out.push(c);
+    }
+  }
+  return out;
+}
+
+/** Единичное направление от a к b (−1, 0, 1 по каждой оси). */
+export function dirTo(a: Pos, b: Pos): Offset {
+  return { dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
+}

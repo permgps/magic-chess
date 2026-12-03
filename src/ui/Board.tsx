@@ -1,4 +1,4 @@
-import { BOARD_SIZE, setupRows, type GameState, type Piece, type Pos } from '../engine';
+import { BOARD_SIZE, ELEMENT_INFO, setupRows, type GameState, type Piece, type Pos } from '../engine';
 import { PieceView } from './PieceView';
 
 export interface CellMarks {
@@ -13,7 +13,7 @@ interface Props {
   selectedId: number | null;
   marks: CellMarks;
   onCellClick: (p: Pos) => void;
-  onHover: (piece: Piece | null) => void;
+  onHover: (piece: Piece | null, cell: Pos | null) => void;
 }
 
 const has = (list: Pos[], x: number, y: number) => list.some((p) => p.x === x && p.y === y);
@@ -24,6 +24,7 @@ export function Board({ state, selectedId, marks, onCellClick, onHover }: Props)
   for (let y = 0; y < BOARD_SIZE; y++) {
     for (let x = 0; x < BOARD_SIZE; x++) {
       const pc = state.pieces.find((p) => p.x === x && p.y === y);
+      const node = ELEMENT_INFO[state.nodes[y][x]];
       const cls = ['cell', (x + y) % 2 === 0 ? 'light' : 'dark'];
       if (zone.includes(y)) cls.push('setup-zone');
       if (pc && pc.id === selectedId) cls.push('selected');
@@ -34,9 +35,13 @@ export function Board({ state, selectedId, marks, onCellClick, onHover }: Props)
         <div
           key={`${x}-${y}`}
           className={cls.join(' ')}
+          style={{ background: node.color }}
           onClick={() => onCellClick({ x, y })}
-          onMouseEnter={() => onHover(pc ?? null)}
+          onMouseEnter={() => onHover(pc ?? null, { x, y })}
         >
+          <span className="node" title={`Узел: ${node.name}`}>
+            {node.icon}
+          </span>
           {pc && <PieceView piece={pc} state={state} />}
           {has(marks.moves, x, y) && <span className="dot" />}
         </div>,
@@ -44,7 +49,7 @@ export function Board({ state, selectedId, marks, onCellClick, onHover }: Props)
     }
   }
   return (
-    <div className="board-wrap" onMouseLeave={() => onHover(null)}>
+    <div className="board-wrap" onMouseLeave={() => onHover(null, null)}>
       <div className="ranks">
         {Array.from({ length: BOARD_SIZE }, (_, i) => (
           <div key={i}>{BOARD_SIZE - i}</div>

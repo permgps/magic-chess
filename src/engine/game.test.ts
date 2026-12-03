@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { sq } from './board';
 import { RuleError, applyAction, createGame } from './game';
 import { at, battle } from './testUtils';
-import type { Action, GameState, PieceType } from './types';
+import type { Action, GameState } from './types';
 
 function run(s: GameState, ...actions: Action[]): GameState {
   return actions.reduce(applyAction, s);
 }
 
-const place = (pieceType: PieceType, square: string): Action => ({
+const place = (t: string, square: string): Action => ({
   type: 'place',
-  pieceType,
+  defId: t.length === 1 ? `plain_${t}` : t,
   ...sq(square),
 });
 

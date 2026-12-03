@@ -1,52 +1,69 @@
-import { inBounds, samePos, setupRows, squareName } from './board';
-import { ARMY_QUOTA, ARMY_REQUIRED, TYPE_TEMPLATES } from './config';
-import { attackTargets, legalMoves, pieceAt, pieceById } from './movement';
-import { PIECE_TYPES, type Action, type GameState, type LogKind, type Piece, type PieceType, type PlayerId } from './types';
+import { BOARD_SIZE, inBounds, neighbors, samePos, setupRows, squareName } from './board';
+import { abilityError, abilityTargets, ABILITIES } from './abilities';
+import { heal, label, newPiece, other, performAttack, PLAYER_NAME, say, damage } from './combat';
+import { ARMY_QUOTA, ARMY_REQUIRED, DEFAULT_SETTINGS, MATCH_INCOME, TYPE_TEMPLATES } from './config';
+import { ELEMENT_INFO, ELEMENTS, type Element } from './elements';
+import { attackTargets, isStone, legalMoves, onOwnNode, pieceAt, pieceById } from './movement';
+import { getDef, hasDef } from './pieces';
+import { makeRng, shuffle } from './rng';
+import {
+  ARMY_TYPES,
+  type Action,
+  type GameState,
+  type Mana,
+  type Piece,
+  type PieceType,
+  type PlayerId,
+  type Settings,
+} from './types';
+
+export { other, PLAYER_NAME } from './combat';
 
 /** Действие нарушает правила. Сообщение можно показать игроку. */
 export class RuleError extends Error {}
 
-export function other(p: PlayerId): PlayerId {
-  return p === 0 ? 1 : 0;
+export function emptyMana(value = 0): Mana {
+  return Object.fromEntries(ELEMENTS.map((e) => [e, value])) as Mana;
 }
 
-export const PLAYER_NAME: Record<PlayerId, string> = { 0: 'Синий', 1: 'Красный' };
-
-/** «ферзь (синий) d1» — подпись фигуры для лога. */
-export function pieceLabel(pc: Piece): string {
-  const color = pc.owner === 0 ? 'синий' : 'красный';
-  return `${TYPE_TEMPLATES[pc.type].name.toLowerCase()} (${color}) ${squareName(pc)}`;
+/** Раскладка узлов: каждый ряд — перестановка 8 стихий; при mirror нижняя половина — зеркало верхней. */
+export function generateNodes(seed: number, mirror: boolean): Element[][] {
+  const rng = makeRng(seed);
+  const rows: Element[][] = [];
+  const half = BOARD_SIZE / 2;
+  for (let y = 0; y < BOARD_SIZE; y++) {
+    rows.push(mirror && y >= half ? [...rows[BOARD_SIZE - 1 - y]] : shuffle(ELEMENTS, rng));
+  }
+  return rows;
 }
 
-function say(s: GameState, kind: LogKind, text: string): void {
-  s.log.push({ turn: s.turn, kind, text });
-}
-
-/** Стандартная шахматная расстановка для игрока, который сейчас расставляется. */
-export function standardArmyActions(owner: PlayerId): Action[] {
-  const back: PieceType[] = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
-  const [backRow, pawnRow] = owner === 0 ? [7, 6] : [0, 1];
-  const actions: Action[] = [];
-  back.forEach((t, x) => actions.push({ type: 'place', pieceType: t, x, y: backRow }));
-  for (let x = 0; x < 8; x++) actions.push({ type: 'place', pieceType: 'P', x, y: pawnRow });
-  return actions;
-}
-
-export function createGame(): GameState {
+export function createGame(opts: { seed?: number; settings?: Partial<Settings> } = {}): GameState {
+  const settings = { ...DEFAULT_SETTINGS, ...opts.settings };
+  const seed = opts.seed ?? 1;
   return {
     phase: 'setup',
     setupPlayer: 0,
-    current: 0,
+    current: settings.firstPlayer,
     turn: 0,
     pieces: [],
     winner: null,
     nextId: 1,
     log: [],
+    nodes: generateNodes(seed, settings.mirrorNodes),
+    seed,
+    settings,
+    mana: [emptyMana(), emptyMana()],
+    pending: [],
+    limbo: [],
+    bonus: null,
+    deaths: 0,
+    acted: [],
   };
 }
 
 export interface PieceSpec {
-  pieceType: PieceType;
+  /** id фигуры ('fire_rook', 'plain_R', …). */
+  def: string;
   owner: PlayerId;
   x: number;
   y: number;
@@ -54,34 +71,37 @@ export interface PieceSpec {
 }
 
 /** Сразу начать бой с заданной позиции (для тестов и отладки). Квота не проверяется. */
-export function createBattle(specs: PieceSpec[], current: PlayerId = 0): GameState {
-  const s = createGame();
+export function createBattle(
+  specs: PieceSpec[],
+  opts: { current?: PlayerId; seed?: number; settings?: Partial<Settings>; nodes?: Element[][] } = {},
+): GameState {
+  const s = createGame({ seed: opts.seed, settings: opts.settings });
+  if (opts.nodes) s.nodes = opts.nodes;
   for (const spec of specs) {
-    const pc = newPiece(s, spec.pieceType, spec.owner, spec.x, spec.y);
+    const pc = newPiece(s, getDef(spec.def), spec.owner, spec.x, spec.y);
     if (spec.hp !== undefined) pc.hp = spec.hp;
     s.pieces.push(pc);
   }
   s.phase = 'battle';
-  s.current = current;
+  s.current = opts.current ?? 0;
   s.turn = 1;
-  say(s, 'battleStart', 'Бой начался. Ходит синий.');
+  s.mana = [emptyMana(s.settings.startMana), emptyMana(s.settings.startMana)];
+  say(s, 'battleStart', `Бой начался. Ходит ${PLAYER_NAME[s.current].toLowerCase()}.`);
+  startTurn(s);
   return s;
 }
 
-function newPiece(s: GameState, type: PieceType, owner: PlayerId, x: number, y: number): Piece {
-  const t = TYPE_TEMPLATES[type];
-  return { id: s.nextId++, type, owner, x, y, hp: t.hp, maxHp: t.hp, atk: t.atk, startY: y };
-}
-
 export function countByType(state: GameState, owner: PlayerId): Record<PieceType, number> {
-  const counts = Object.fromEntries(PIECE_TYPES.map((t) => [t, 0])) as Record<PieceType, number>;
+  const counts = { K: 0, Q: 0, R: 0, B: 0, N: 0, P: 0, S: 0 } as Record<PieceType, number>;
   for (const pc of state.pieces) if (pc.owner === owner) counts[pc.type]++;
   return counts;
 }
 
 /** Почему нельзя поставить фигуру сюда (или null, если можно). */
-export function placementError(state: GameState, type: PieceType, x: number, y: number): string | null {
+export function placementError(state: GameState, defId: string, x: number, y: number): string | null {
   if (state.phase !== 'setup') return 'Расстановка уже закончена';
+  if (!hasDef(defId) || getDef(defId).type === 'S') return 'Неизвестная фигура';
+  const type = getDef(defId).type;
   const owner = state.setupPlayer;
   if (!inBounds({ x, y })) return 'Клетка вне поля';
   if (!setupRows(owner).includes(y)) return 'Можно ставить только в свои 2 ряда';
@@ -96,10 +116,33 @@ export function placementError(state: GameState, type: PieceType, x: number, y: 
 export function finishSetupError(state: GameState): string | null {
   if (state.phase !== 'setup') return 'Расстановка уже закончена';
   const counts = countByType(state, state.setupPlayer);
-  for (const t of PIECE_TYPES) {
+  for (const t of ARMY_TYPES) {
     if (counts[t] < ARMY_REQUIRED[t]) return `Нужно поставить: ${TYPE_TEMPLATES[t].name}`;
   }
   return null;
+}
+
+/** Шахматная расстановка заданной стихии (или случайных стихий) для текущего расставляющегося игрока. */
+export function standardArmyActions(
+  owner: PlayerId,
+  pick: (type: PieceType, index: number) => string,
+): Action[] {
+  const back: PieceType[] = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+  const [backRow, pawnRow] = owner === 0 ? [7, 6] : [0, 1];
+  const actions: Action[] = [];
+  back.forEach((t, x) => actions.push({ type: 'place', defId: pick(t, x), x, y: backRow }));
+  for (let x = 0; x < 8; x++) actions.push({ type: 'place', defId: pick('P', x), x, y: pawnRow });
+  return actions;
+}
+
+/** Мана, которую игрок получит в начале своего хода при текущей позиции. */
+export function incomePreview(s: GameState, player: PlayerId): Mana {
+  const inc = emptyMana();
+  for (const pc of s.pieces) {
+    if (pc.owner !== player || isStone(pc) || !pc.element || !onOwnNode(s, pc)) continue;
+    inc[pc.element] += getDef(pc.defId).passive.income ?? MATCH_INCOME;
+  }
+  return inc;
 }
 
 /**
@@ -111,11 +154,11 @@ export function applyAction(state: GameState, action: Action): GameState {
 
   switch (action.type) {
     case 'place': {
-      const err = placementError(s, action.pieceType, action.x, action.y);
+      const err = placementError(s, action.defId, action.x, action.y);
       if (err) throw new RuleError(err);
-      const pc = newPiece(s, action.pieceType, s.setupPlayer, action.x, action.y);
+      const pc = newPiece(s, getDef(action.defId), s.setupPlayer, action.x, action.y);
       s.pieces.push(pc);
-      say(s, 'place', `Поставлен ${pieceLabel(pc)}`);
+      say(s, 'place', `Поставлен ${label(pc)}`);
       return s;
     }
 
@@ -124,7 +167,24 @@ export function applyAction(state: GameState, action: Action): GameState {
       const pc = pieceAt(s, action);
       if (!pc || pc.owner !== s.setupPlayer) throw new RuleError('Здесь нет вашей фигуры');
       s.pieces = s.pieces.filter((p) => p.id !== pc.id);
-      say(s, 'remove', `Убран ${pieceLabel(pc)}`);
+      say(s, 'remove', `Убран ${label(pc)}`);
+      return s;
+    }
+
+    case 'regenerateNodes': {
+      if (s.phase !== 'setup') throw new RuleError('Поле можно менять только до боя');
+      s.seed = action.seed;
+      s.nodes = generateNodes(s.seed, s.settings.mirrorNodes);
+      say(s, 'info', 'Новая раскладка узлов');
+      return s;
+    }
+
+    case 'setSettings': {
+      if (s.phase !== 'setup') throw new RuleError('Настройки можно менять только до боя');
+      const mirrorChanged =
+        action.settings.mirrorNodes !== undefined && action.settings.mirrorNodes !== s.settings.mirrorNodes;
+      s.settings = { ...s.settings, ...action.settings };
+      if (mirrorChanged) s.nodes = generateNodes(s.seed, s.settings.mirrorNodes);
       return s;
     }
 
@@ -136,67 +196,169 @@ export function applyAction(state: GameState, action: Action): GameState {
         s.setupPlayer = 1;
       } else {
         s.phase = 'battle';
-        s.current = 0;
+        s.current = s.settings.firstPlayer;
         s.turn = 1;
-        say(s, 'battleStart', 'Бой начался. Ходит синий.');
+        s.mana = [emptyMana(s.settings.startMana), emptyMana(s.settings.startMana)];
+        say(s, 'battleStart', `Бой начался. Ходит ${PLAYER_NAME[s.current].toLowerCase()}.`);
+        startTurn(s);
       }
       return s;
     }
 
     case 'move': {
-      const pc = ownPieceForTurn(s, action.pieceId);
+      const pc = actingPiece(s, action.pieceId, 'move');
       const to = { x: action.x, y: action.y };
       if (!legalMoves(s, pc).some((p) => samePos(p, to))) throw new RuleError('Так ходить нельзя');
-      const before = pieceLabel(pc);
+      const before = label(pc);
       pc.x = to.x;
       pc.y = to.y;
+      pc.lastMovedTurn = s.turn;
+      s.acted.push(pc.id);
       say(s, 'move', `${before} → ${squareName(to)}`);
       endTurn(s);
       return s;
     }
 
     case 'attack': {
-      const pc = ownPieceForTurn(s, action.pieceId);
+      const pc = actingPiece(s, action.pieceId, 'attack');
       const target = attackTargets(s, pc).find((t) => t.id === action.targetId);
       if (!target) throw new RuleError('Эту цель атаковать нельзя');
-      const damage = pc.atk;
-      say(s, 'attack', `${pieceLabel(pc)} атакует: ${pieceLabel(target)}, −${damage} HP`);
-      dealDamage(s, target, damage);
+      s.acted.push(pc.id);
+      performAttack(s, pc, target);
       endTurn(s);
+      return s;
+    }
+
+    case 'ability': {
+      if (s.bonus) throw new RuleError('Сначала используйте дополнительное действие или завершите ход');
+      const pc = actingPiece(s, action.pieceId, 'ability');
+      const err = abilityError(s, pc, action.abilityId);
+      if (err) throw new RuleError(err);
+      const a = ABILITIES[action.abilityId];
+      if (action.targets.length !== a.steps.length) throw new RuleError('Не выбраны все цели');
+      for (let i = 0; i < a.steps.length; i++) {
+        const valid = abilityTargets(s, pc, action.abilityId, action.targets.slice(0, i));
+        if (!valid.some((p) => samePos(p, action.targets[i]))) throw new RuleError('Неподходящая цель');
+      }
+      if (pc.element) s.mana[pc.owner][pc.element] -= a.cost;
+      s.acted.push(pc.id);
+      const cost = a.cost > 0 && pc.element ? ` (−${a.cost}${ELEMENT_INFO[pc.element].icon})` : '';
+      say(s, 'ability', `${label(pc)}: ${a.name}${cost}`);
+      a.apply(s, pc, action.targets);
+      if (!s.bonus) endTurn(s);
       return s;
     }
 
     case 'skip': {
       if (s.phase !== 'battle') throw new RuleError('Сейчас не бой');
-      say(s, 'skip', `${PLAYER_NAME[s.current]} пропускает ход`);
+      say(s, 'skip', s.bonus ? `${PLAYER_NAME[s.current]} завершает ход` : `${PLAYER_NAME[s.current]} пропускает ход`);
       endTurn(s);
+      return s;
+    }
+
+    case 'debugMana': {
+      const m = s.mana[action.player];
+      m[action.element] = Math.max(0, m[action.element] + action.delta);
+      return s;
+    }
+
+    case 'debugHp': {
+      const pc = pieceById(s, action.pieceId);
+      if (!pc) throw new RuleError('Фигура не найдена');
+      pc.hp = Math.max(1, Math.min(pc.maxHp, pc.hp + action.delta));
       return s;
     }
   }
 }
 
-function ownPieceForTurn(s: GameState, pieceId: number): Piece {
+function actingPiece(s: GameState, pieceId: number, kind: 'move' | 'attack' | 'ability'): Piece {
   if (s.phase !== 'battle') throw new RuleError('Сейчас не бой');
   const pc = pieceById(s, pieceId);
   if (!pc) throw new RuleError('Фигура не найдена');
   if (pc.owner !== s.current) throw new RuleError('Сейчас ход соперника');
+  if (isStone(pc)) throw new RuleError('Камень не действует');
+  if (s.bonus) {
+    if (s.bonus.pieceId !== pc.id) throw new RuleError('Сейчас дополнительное действие другой фигуры');
+    if (kind === 'ability') throw new RuleError('Дополнительное действие — только ход или атака');
+    if (s.bonus.allow !== 'any' && s.bonus.allow !== kind) {
+      throw new RuleError(s.bonus.allow === 'move' ? 'Сейчас можно только переместиться' : 'Сейчас можно только атаковать');
+    }
+  }
   return pc;
 }
 
-function dealDamage(s: GameState, target: Piece, amount: number): void {
-  target.hp -= amount;
-  if (target.hp > 0) return;
-  s.pieces = s.pieces.filter((p) => p.id !== target.id);
-  say(s, 'death', `Погибает ${pieceLabel(target)}`);
-  if (target.type === 'K') {
-    s.phase = 'over';
-    s.winner = other(target.owner);
-    say(s, 'victory', `Победа: ${PLAYER_NAME[s.winner]}!`);
+/** Начало хода текущего игрока: отложенный урон, возврат из времени, регенерация, мана. */
+function startTurn(s: GameState): void {
+  const p = s.current;
+  say(s, 'turn', `Ход ${s.turn}: ${PLAYER_NAME[p].toLowerCase()}`);
+
+  // Снимок HP фигур соперника — для Перемотки в его следующем ходу.
+  for (const pc of s.pieces) if (pc.owner !== p) pc.hpSnapshot = pc.hp;
+
+  // Возврат из прыжка во времени.
+  const staying = [];
+  for (const entry of s.limbo) {
+    if (entry.returnOnTurnOf !== p) {
+      staying.push(entry);
+      continue;
+    }
+    const home = { x: entry.piece.x, y: entry.piece.y };
+    const spot = !pieceAt(s, home) ? home : neighbors(home).find((c) => !pieceAt(s, c));
+    if (!spot) {
+      staying.push(entry);
+      say(s, 'effect', `${getDef(entry.piece.defId).name} не может вернуться — все клетки заняты`);
+      continue;
+    }
+    s.pieces.push({ ...entry.piece, x: spot.x, y: spot.y });
+    say(s, 'effect', `${label({ ...entry.piece, x: spot.x, y: spot.y })} возвращается из времени`);
   }
+  s.limbo = staying;
+
+  // Отложенный урон.
+  const due = s.pending.filter((e) => e.onTurnOf === p);
+  s.pending = s.pending.filter((e) => e.onTurnOf !== p);
+  for (const e of due) {
+    const target = pieceById(s, e.targetId);
+    if (!target) continue;
+    say(s, 'effect', `${label(target)}: ${e.label}`);
+    damage(s, target, e.amount, 'effect', e.sourceId);
+    if (s.phase === 'over') return;
+  }
+
+  // Живая вода и аура прилива.
+  for (const pc of s.pieces) {
+    if (pc.owner !== p || isStone(pc)) continue;
+    let regen = getDef(pc.defId).passive.regen ? 1 : 0;
+    const tide = s.pieces.some(
+      (k) => k.owner === p && k.id !== pc.id && getDef(k.defId).passive.auraRegen &&
+        Math.max(Math.abs(k.x - pc.x), Math.abs(k.y - pc.y)) === 1,
+    );
+    if (tide) regen += 1;
+    if (regen > 0 && pc.hp < pc.maxHp) heal(s, pc, regen, 'живая вода');
+  }
+
+  // Мана с узлов.
+  const income = incomePreview(s, p);
+  const parts: string[] = [];
+  for (const e of ELEMENTS) {
+    if (income[e] > 0) {
+      s.mana[p][e] += income[e];
+      parts.push(`+${income[e]}${ELEMENT_INFO[e].icon}`);
+    }
+  }
+  if (parts.length) say(s, 'info', `Мана: ${parts.join(' ')}`);
 }
 
 function endTurn(s: GameState): void {
   if (s.phase !== 'battle') return;
+  for (const pc of s.pieces) {
+    if (pc.owner === s.current && getDef(pc.defId).passive.idleAtk === 'tower' && !s.acted.includes(pc.id)) {
+      pc.idle = Math.min(3, pc.idle + 1);
+    }
+  }
+  s.acted = [];
+  s.bonus = null;
   s.current = other(s.current);
   s.turn++;
+  startTurn(s);
 }

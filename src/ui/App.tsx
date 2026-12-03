@@ -1,37 +1,52 @@
 import { useMemo, useState } from 'react';
 import {
-  ARMY_QUOTA,
-  PIECE_TYPES,
-  PLAYER_NAME,
-  RuleError,
-  TYPE_TEMPLATES,
+  ABILITIES,
+  abilityTargets,
   applyAction,
   attackTargets,
-  countByType,
   createGame,
+  getDef,
   legalMoves,
+  PIECE_DEFS,
+  PLAIN_DEFS,
   pieceAt,
   pieceById,
+  PLAYER_NAME,
+  RuleError,
+  samePos,
   standardArmyActions,
+  type AbilityId,
   type Action,
   type GameState,
   type Piece,
   type PieceType,
   type Pos,
+  type Settings,
 } from '../engine';
 import { Board, type CellMarks } from './Board';
-import { GLYPH } from './format';
+import { ManaTable, PieceInfo } from './BattlePanel';
+import { Modal, SettingsForm } from './Modals';
+import { SetupPanel, type SetupTab } from './SetupPanel';
 import './styles.css';
 
 const NO_MARKS: CellMarks = { moves: [], targets: [], ability: [], chosen: [] };
+const randomSeed = () => Math.floor(Math.random() * 1_000_000_000);
+
+interface AbilityMode {
+  id: AbilityId;
+  chosen: Pos[];
+}
 
 export function App() {
-  const [history, setHistory] = useState<GameState[]>(() => [createGame()]);
+  const [history, setHistory] = useState<GameState[]>(() => [createGame({ seed: randomSeed() })]);
   const state = history[history.length - 1];
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [placeType, setPlaceType] = useState<PieceType>('K');
   const [hovered, setHovered] = useState<Piece | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<SetupTab>('fire');
+  const [placeDefId, setPlaceDefId] = useState('fire_king');
+  const [ability, setAbility] = useState<AbilityMode | null>(null);
+  const [modal, setModal] = useState<'settings' | null>(null);
 
   function dispatch(...actions: Action[]): boolean {
     let next = state;
@@ -49,51 +64,109 @@ export function App() {
     return true;
   }
 
+  function resetUi() {
+    setSelectedId(null);
+    setAbility(null);
+    setError(null);
+  }
+
   function undo() {
     setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
-    setSelectedId(null);
-    setError(null);
+    resetUi();
   }
 
   function newGame() {
-    setHistory([createGame()]);
-    setSelectedId(null);
-    setError(null);
+    setHistory([createGame({ seed: randomSeed(), settings: state.settings })]);
+    resetUi();
   }
 
-  const selected = selectedId !== null ? pieceById(state, selectedId) ?? null : null;
+  // Во время дополнительного действия выбрана только «ускоренная» фигура.
+  const activeId = state.bonus ? state.bonus.pieceId : selectedId;
+  const selected = activeId !== null ? pieceById(state, activeId) ?? null : null;
+  const canCommand = !!selected && state.phase === 'battle' && selected.owner === state.current;
 
   const marks = useMemo<CellMarks>(() => {
-    if (state.phase !== 'battle' || !selected || selected.owner !== state.current) return NO_MARKS;
-    return { ...NO_MARKS, moves: legalMoves(state, selected), targets: attackTargets(state, selected) };
-  }, [state, selected]);
+    if (!selected || !canCommand) return NO_MARKS;
+    if (ability) {
+      return { ...NO_MARKS, ability: abilityTargets(state, selected, ability.id, ability.chosen), chosen: ability.chosen };
+    }
+    const allow = state.bonus?.allow ?? 'any';
+    return {
+      ...NO_MARKS,
+      moves: allow === 'attack' ? [] : legalMoves(state, selected),
+      targets: allow === 'move' ? [] : attackTargets(state, selected),
+    };
+  }, [state, selected, canCommand, ability]);
+
+  function startAbility(id: AbilityId) {
+    if (!selected) return;
+    if (ABILITIES[id].steps.length === 0) {
+      if (dispatch({ type: 'ability', pieceId: selected.id, abilityId: id, targets: [] })) resetUi();
+      return;
+    }
+    setAbility({ id, chosen: [] });
+    setError(null);
+  }
 
   function onCellClick(p: Pos) {
     const pc = pieceAt(state, p);
     if (state.phase === 'setup') {
       if (pc) dispatch({ type: 'remove', ...p });
-      else dispatch({ type: 'place', pieceType: placeType, ...p });
+      else dispatch({ type: 'place', defId: placeDefId, ...p });
       return;
     }
     if (state.phase !== 'battle') return;
-    if (selected && marks.moves.some((m) => m.x === p.x && m.y === p.y)) {
-      if (dispatch({ type: 'move', pieceId: selected.id, ...p })) setSelectedId(null);
+
+    if (ability && selected) {
+      if (!marks.ability.some((m) => samePos(m, p))) {
+        setError('Выберите подсвеченную клетку или нажмите «Отмена»');
+        return;
+      }
+      const chosen = [...ability.chosen, p];
+      if (chosen.length === ABILITIES[ability.id].steps.length) {
+        if (dispatch({ type: 'ability', pieceId: selected.id, abilityId: ability.id, targets: chosen })) resetUi();
+      } else {
+        setAbility({ ...ability, chosen });
+      }
       return;
     }
-    if (selected && pc && marks.targets.some((m) => m.x === p.x && m.y === p.y)) {
-      if (dispatch({ type: 'attack', pieceId: selected.id, targetId: pc.id })) setSelectedId(null);
+
+    if (selected && canCommand && marks.moves.some((m) => samePos(m, p))) {
+      if (dispatch({ type: 'move', pieceId: selected.id, ...p })) resetUi();
       return;
     }
-    if (pc && pc.owner === state.current) {
+    if (selected && canCommand && pc && marks.targets.some((m) => samePos(m, p))) {
+      if (dispatch({ type: 'attack', pieceId: selected.id, targetId: pc.id })) resetUi();
+      return;
+    }
+    if (state.bonus) {
+      setError('Сейчас дополнительное действие подсвеченной фигуры — или нажмите «Завершить ход»');
+      return;
+    }
+    if (pc && pc.owner === state.current && pc.type !== 'S') {
       setSelectedId(pc.id === selectedId ? null : pc.id);
       setError(null);
       return;
     }
-    setSelectedId(null);
+    setSelectedId(pc ? pc.id : null);
   }
 
-  const counts = countByType(state, state.setupPlayer);
+  // ---------- расстановка
+  function pickRandom(type: PieceType): string {
+    const options = PIECE_DEFS.filter((d) => d.type === type);
+    return options[Math.floor(Math.random() * options.length)].id;
+  }
+  function pickFromTab(type: PieceType, index: number): string {
+    const options = tab === 'plain' ? PLAIN_DEFS.filter((d) => d.type === type) : PIECE_DEFS.filter((d) => d.element === tab && d.type === type);
+    return options[index % options.length].id;
+  }
+  function clearOwn(): Action[] {
+    return state.pieces.filter((p) => p.owner === state.setupPlayer).map((p) => ({ type: 'remove', x: p.x, y: p.y }));
+  }
+
   const infoPiece = hovered ?? selected;
+  const abilityPrompt =
+    ability && selected ? ABILITIES[ability.id].prompts[ability.chosen.length] ?? null : null;
 
   return (
     <div className="app">
@@ -106,83 +179,94 @@ export function App() {
           Новая партия
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · этап 2</span>
+        <span className="hint">прототип · v0.3</span>
       </div>
 
       <div className="layout">
-        <Board state={state} selectedId={selectedId} marks={marks} onCellClick={onCellClick} onHover={setHovered} />
+        <div>
+          <Board
+            state={state}
+            selectedId={activeId}
+            marks={marks}
+            onCellClick={onCellClick}
+            onHover={(pc) => setHovered(pc)}
+          />
+          {state.phase !== 'setup' && <ManaTable state={state} onDebug={(player, element, delta) => dispatch({ type: 'debugMana', player, element, delta })} />}
+        </div>
 
         <div className="panel">
           {state.phase === 'setup' && (
-            <>
-              <div className={`turn-banner p${state.setupPlayer}`}>Расстановка: {PLAYER_NAME[state.setupPlayer]}</div>
-              <div className="card">
-                <h3>Фигуры</h3>
-                <div className="palette">
-                  {PIECE_TYPES.map((t) => (
-                    <button
-                      key={t}
-                      className={`pal-item ${placeType === t ? 'sel' : ''}`}
-                      onClick={() => setPlaceType(t)}
-                    >
-                      <span className="gl">{GLYPH[t]}</span>
-                      <span className="nm">{TYPE_TEMPLATES[t].name}</span>
-                      <div className="sub">
-                        HP {TYPE_TEMPLATES[t].hp} · Атк {TYPE_TEMPLATES[t].atk} · {counts[t]}/{ARMY_QUOTA[t]}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-                <p className="hint">
-                  Клик по клетке в подсвеченных рядах — поставить выбранную фигуру. Клик по своей фигуре — убрать.
-                </p>
-                <div className="row">
-                  <button className="btn" onClick={() => dispatch(...standardArmyActions(state.setupPlayer))}>
-                    Шахматная расстановка
-                  </button>
-                  <button className="btn primary" onClick={() => dispatch({ type: 'finishSetup' })}>
-                    Готово
-                  </button>
-                </div>
-              </div>
-            </>
+            <SetupPanel
+              state={state}
+              tab={tab}
+              onTab={(t) => {
+                setTab(t);
+                const first = t === 'plain' ? PLAIN_DEFS[0] : PIECE_DEFS.find((d) => d.element === t);
+                if (first) setPlaceDefId(first.id);
+              }}
+              placeDefId={placeDefId}
+              onPick={setPlaceDefId}
+              onRandomArmy={() => dispatch(...clearOwn(), ...standardArmyActions(state.setupPlayer, pickRandom))}
+              onElementArmy={() => dispatch(...clearOwn(), ...standardArmyActions(state.setupPlayer, pickFromTab))}
+              onClear={() => dispatch(...clearOwn())}
+              onNewBoard={() => dispatch({ type: 'regenerateNodes', seed: randomSeed() })}
+              onFinish={() => dispatch({ type: 'finishSetup' })}
+              onSettings={() => setModal('settings')}
+            />
           )}
 
           {state.phase === 'battle' && (
             <div className={`turn-banner p${state.current}`}>
               Ход {state.turn}: {PLAYER_NAME[state.current]}
+              {state.bonus && <div className="bonus-note">Дополнительное действие: {state.bonus.allow === 'move' ? 'только ход' : state.bonus.allow === 'attack' ? 'только атака' : 'ход или атака'}</div>}
             </div>
           )}
           {state.phase === 'over' && state.winner !== null && (
-            <div className="turn-banner over">Победа: {PLAYER_NAME[state.winner]}!</div>
+            <div className="turn-banner over">
+              Победа: {PLAYER_NAME[state.winner]}!{' '}
+              <button className="btn small" onClick={newGame}>
+                Ещё партия
+              </button>
+            </div>
           )}
 
           {error && <div className="error">{error}</div>}
 
           {state.phase !== 'setup' && (
-            <div className="card info">
-              <h3>Фигура</h3>
-              {infoPiece ? (
-                <>
-                  <div className="title">
-                    {GLYPH[infoPiece.type]} {TYPE_TEMPLATES[infoPiece.type].name} ({PLAYER_NAME[infoPiece.owner]})
-                  </div>
-                  <div className="stats">
-                    HP {infoPiece.hp}/{infoPiece.maxHp} · Атк {infoPiece.atk}
-                  </div>
-                </>
-              ) : (
-                <div className="hint">Наведите или выберите фигуру.</div>
-              )}
+            <>
+              <PieceInfo
+                state={state}
+                piece={ability ? selected : infoPiece}
+                canCommand={!!infoPiece && infoPiece.id === selected?.id && canCommand && !state.bonus}
+                activeAbility={ability?.id ?? null}
+                prompt={abilityPrompt}
+                onAbility={startAbility}
+                onCancelAbility={() => setAbility(null)}
+                onDebugHp={(delta) => infoPiece && dispatch({ type: 'debugHp', pieceId: infoPiece.id, delta })}
+              />
               {state.phase === 'battle' && (
-                <div className="row" style={{ marginTop: 8 }}>
-                  <button className="btn" onClick={() => dispatch({ type: 'skip' }) && setSelectedId(null)}>
-                    Пропустить ход
+                <div className="row">
+                  <button className="btn" onClick={() => dispatch({ type: 'skip' }) && resetUi()}>
+                    {state.bonus ? 'Завершить ход' : 'Пропустить ход'}
                   </button>
+                  <span className="hint">
+                    Зелёная точка — ход, красный круг — атака, фиолетовая рамка — цель способности. Золотое кольцо —
+                    фигура на узле своей стихии.
+                  </span>
                 </div>
               )}
-              <p className="hint">Зелёная точка — ход, красный круг — цель атаки.</p>
-            </div>
+              {state.limbo.length > 0 && (
+                <div className="card">
+                  <h3>Вне поля</h3>
+                  {state.limbo.map((l) => (
+                    <div key={l.piece.id} className="hint">
+                      {getDef(l.piece.defId).name} ({PLAYER_NAME[l.piece.owner].toLowerCase()}) — вернётся в начале
+                      хода владельца
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
           <div className="card">
@@ -198,6 +282,15 @@ export function App() {
           </div>
         </div>
       </div>
+
+      {modal === 'settings' && (
+        <Modal title="Настройки партии" onClose={() => setModal(null)}>
+          <SettingsForm
+            settings={state.settings}
+            onChange={(s: Partial<Settings>) => dispatch({ type: 'setSettings', settings: s })}
+          />
+        </Modal>
+      )}
     </div>
   );
 }

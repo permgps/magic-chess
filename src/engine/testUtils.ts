@@ -1,15 +1,28 @@
 import { sq, squareName } from './board';
+import type { Element } from './elements';
 import { createBattle } from './game';
 import { pieceAt } from './movement';
-import type { GameState, Piece, PieceType, PlayerId, Pos } from './types';
+import type { GameState, Piece, PlayerId, Pos, Settings } from './types';
 
-export type Spec = [PieceType, PlayerId, string, number?];
+/** ['R', 0, 'a1'] — синяя ладья без стихии; ['fire_rook', 1, 'h8', 3] — красная Саламандра с 3 HP. */
+export type Spec = [string, PlayerId, string, number?];
 
-/** Бой с заданной позицией: ['K', 0, 'e1'] = синий король на e1; 4-й элемент — HP. */
-export function battle(specs: Spec[], current: PlayerId = 0): GameState {
+export interface BattleOpts {
+  current?: PlayerId;
+  settings?: Partial<Settings>;
+  nodes?: Element[][];
+}
+
+/** Поле, где все узлы одной стихии (удобно для тестов совпадения). */
+export function uniformNodes(e: Element): Element[][] {
+  return Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => e));
+}
+
+/** По умолчанию в тестах все узлы — Свет, чтобы фигуры без стихии и прочих стихий не получали бонусов. */
+export function battle(specs: Spec[], opts: BattleOpts = {}): GameState {
   return createBattle(
-    specs.map(([pieceType, owner, square, hp]) => ({ pieceType, owner, ...sq(square), hp })),
-    current,
+    specs.map(([def, owner, square, hp]) => ({ def: def.length === 1 ? `plain_${def}` : def, owner, ...sq(square), hp })),
+    { current: opts.current, settings: opts.settings, nodes: opts.nodes ?? uniformNodes('light') },
   );
 }
 

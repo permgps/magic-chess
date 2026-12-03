@@ -1,9 +1,13 @@
+import type { Element } from './elements';
+
 /** 0 = синий (внизу, ходит «вверх»), 1 = красный (вверху, ходит «вниз»). */
 export type PlayerId = 0 | 1;
 
-export type PieceType = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
+/** Шахматные типы + S = камень-препятствие. */
+export type PieceType = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P' | 'S';
 
-export const PIECE_TYPES: PieceType[] = ['K', 'Q', 'R', 'B', 'N', 'P'];
+/** Типы, из которых собирается армия. */
+export const ARMY_TYPES: Exclude<PieceType, 'S'>[] = ['K', 'Q', 'R', 'B', 'N', 'P'];
 
 /** x: 0..7 = колонки a..h; y: 0..7 = ряды сверху вниз (y = 0 — это 8-й ряд). */
 export interface Pos {
@@ -11,49 +15,110 @@ export interface Pos {
   y: number;
 }
 
+export type AbilityId =
+  | 'fire_breath' | 'fireball' | 'fire_leap'
+  | 'tsunami' | 'wave' | 'heal' | 'pull'
+  | 'gust' | 'lightning' | 'chain_lightning' | 'tailwind' | 'raid'
+  | 'quake' | 'ram' | 'stone_wall' | 'burrow'
+  | 'raise_dead' | 'reap' | 'drain' | 'curse'
+  | 'mask_swap' | 'mind_swap' | 'false_trail' | 'blind' | 'trick_swap'
+  | 'haste' | 'stasis' | 'rewind' | 'time_jump'
+  | 'bless' | 'holy_ray' | 'shield' | 'cleanse' | 'squire_swap';
+
 export interface Piece {
   id: number;
+  defId: string;
   type: PieceType;
+  element: Element | null;
   owner: PlayerId;
   x: number;
   y: number;
   hp: number;
   maxHp: number;
   atk: number;
-  /** Ряд, на котором фигура стояла после расстановки (для двойного хода пешки). */
+  armor: number;
+  /** Ряд после расстановки (для двойного хода пешки). */
   startY: number;
+  /** Сколько атак врага ещё промахнётся (Мираж). */
+  mirage: number;
+  shield: boolean;
+  /** Штраф к атаке (Проклятие). */
+  curse: number;
+  /** Эффект активен, пока номер хода ≤ этого числа. */
+  delayedUntil: number;
+  blindUntil: number;
+  stasisUntil: number;
+  /** Восстание уже использовано. */
+  revived: boolean;
+  /** Ходов подряд без действия (Страж часов). */
+  idle: number;
+  lastMovedTurn: number;
+  /** HP в начале последнего хода соперника (для Перемотки). */
+  hpSnapshot: number;
 }
 
 export type Phase = 'setup' | 'battle' | 'over';
 
+export interface Settings {
+  /** Площадные эффекты задевают свои фигуры. */
+  friendlyFire: boolean;
+  /** Нижняя половина узлов — зеркало верхней. */
+  mirrorNodes: boolean;
+  startMana: number;
+  firstPlayer: PlayerId;
+}
+
+export type Mana = Record<Element, number>;
+
+/** Отложенный урон (Поджог, Эхо удара). */
+export interface Pending {
+  targetId: number;
+  amount: number;
+  onTurnOf: PlayerId;
+  sourceId: number;
+  label: string;
+}
+
+/** Фигура вне поля (Прыжок во времени). */
+export interface Limbo {
+  piece: Piece;
+  returnOnTurnOf: PlayerId;
+}
+
+/** Дополнительное действие одной фигурой (Ускорение, Попутный ветер, Налёт). */
+export interface Bonus {
+  pieceId: number;
+  allow: 'move' | 'attack' | 'any';
+}
+
 export interface GameState {
   phase: Phase;
-  /** Чья сейчас расстановка (в фазе setup). */
   setupPlayer: PlayerId;
-  /** Чей сейчас ход (в фазе battle). */
   current: PlayerId;
-  /** Номер хода в бою, начиная с 1; растёт после каждого действия. */
+  /** Номер хода в бою, начиная с 1; растёт после каждого хода игрока. */
   turn: number;
   pieces: Piece[];
   winner: PlayerId | null;
   nextId: number;
   log: LogEntry[];
+  /** nodes[y][x] — стихия узла на клетке. */
+  nodes: Element[][];
+  seed: number;
+  settings: Settings;
+  mana: [Mana, Mana];
+  pending: Pending[];
+  limbo: Limbo[];
+  bonus: Bonus | null;
+  /** Сколько фигур погибло за партию. */
+  deaths: number;
+  /** Фигуры, которые действовали в этом ходу. */
+  acted: number[];
 }
 
 export type LogKind =
-  | 'place'
-  | 'remove'
-  | 'setupDone'
-  | 'battleStart'
-  | 'move'
-  | 'attack'
-  | 'damage'
-  | 'death'
-  | 'skip'
-  | 'victory'
-  | 'info';
+  | 'place' | 'remove' | 'setupDone' | 'battleStart' | 'turn'
+  | 'move' | 'attack' | 'ability' | 'damage' | 'effect' | 'death' | 'skip' | 'victory' | 'info';
 
-/** Запись лога: тип события и готовый текст для игрока. */
 export interface LogEntry {
   turn: number;
   kind: LogKind;
@@ -62,11 +127,14 @@ export interface LogEntry {
 
 export type Action =
   /** Поставить фигуру за игрока, который сейчас расставляется. */
-  | { type: 'place'; pieceType: PieceType; x: number; y: number }
-  /** Убрать свою фигуру во время расстановки. */
+  | { type: 'place'; defId: string; x: number; y: number }
   | { type: 'remove'; x: number; y: number }
-  /** Закончить расстановку текущего игрока. */
   | { type: 'finishSetup' }
+  | { type: 'regenerateNodes'; seed: number }
+  | { type: 'setSettings'; settings: Partial<Settings> }
   | { type: 'move'; pieceId: number; x: number; y: number }
   | { type: 'attack'; pieceId: number; targetId: number }
-  | { type: 'skip' };
+  | { type: 'ability'; pieceId: number; abilityId: AbilityId; targets: Pos[] }
+  | { type: 'skip' }
+  | { type: 'debugMana'; player: PlayerId; element: Element; delta: number }
+  | { type: 'debugHp'; pieceId: number; delta: number };
