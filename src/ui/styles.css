@@ -219,3 +219,23 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .tp .tg { width: 84%; height: 84%; }
 .piece .tp { font-size: 0; }
 .art-tile .tp { width: 20px; height: 20px; font-size: 0; color: #2a2335; }
+
+/* нижний ряд значков (атака, магия, здоровье) — на одной линии, атака и здоровье ближе к краям */
+.piece .atk, .piece .hp { bottom: -9px; line-height: 16px; height: 16px; }
+.piece .atk { left: -10px; }
+.piece .hp { right: -10px; }
+.piece .mg { bottom: -9px; width: 16px; height: 16px; line-height: 16px; }
+@media (max-width: 640px) {
+  .piece .atk, .piece .hp { bottom: -7px; line-height: 14px; height: 14px; }
+  .piece .atk { left: -7px; }
+  .piece .hp { right: -7px; }
+  .piece .mg { bottom: -7px; width: 14px; height: 14px; line-height: 14px; }
+}
+/* значки фишки не обрезаются соседними клетками и краем поля */
+.board { overflow: visible; }
+.piece { z-index: 1; }
+@media (max-width: 640px) {
+  .piece .atk, .piece .hp { font-size: 9.5px; padding: 0 2px; gap: 0; bottom: -7px; height: 13px; line-height: 13px; }
+  .piece .atk .ico, .piece .hp .ico { width: 0.9em; height: 0.9em; }
+  .piece .mg { bottom: -7px; width: 13px; height: 13px; line-height: 13px; font-size: 8.5px; }
+}
