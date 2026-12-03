@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { sq } from './board';
+import { RuleError, applyAction, createGame } from './game';
+import { at, battle } from './testUtils';
+import type { Action, GameState, PieceType } from './types';
+
+function run(s: GameState, ...actions: Action[]): GameState {
+  return actions.reduce(applyAction, s);
+}
+
+const place = (pieceType: PieceType, square: string): Action => ({
+  type: 'place',
+  pieceType,
+  ...sq(square),
+});
+
+describe('расстановка', () => {
+  it('синий ставит только в ряды 1–2, красный — в 7–8', () => {
+    let s = createGame();
+    s = run(s, place('K', 'e1'), place('P', 'a2'));
+    expect(() => applyAction(s, place('P', 'a3'))).toThrow(RuleError);
+
+    s = run(s, { type: 'finishSetup' });
+    expect(s.setupPlayer).toBe(1);
+    expect(() => applyAction(s, place('K', 'e2'))).toThrow(RuleError);
+    s = run(s, place('K', 'e8'), place('P', 'a7'));
+    expect(s.pieces.filter((p) => p.owner === 1)).toHaveLength(2);
+  });
+
+  it('нельзя ставить на занятую клетку', () => {
+    const s = run(createGame(), place('K', 'e1'));
+    expect(() => applyAction(s, place('Q', 'e1'))).toThrow(RuleError);
+  });
+
+  it('шахматная квота', () => {
+    let s = run(createGame(), place('R', 'a1'), place('R', 'h1'));
+    expect(() => applyAction(s, place('R', 'b1'))).toThrow(/не больше 2/);
+    s = run(s, place('K', 'e1'));
+    expect(() => applyAction(s, place('K', 'd1'))).toThrow(RuleError);
+    s = run(s, place('Q', 'd1'));
+    expect(() => applyAction(s, place('Q', 'c1'))).toThrow(RuleError);
+  });
+
+  it('без короля закончить расстановку нельзя', () => {
+    const s = run(createGame(), place('Q', 'd1'));
+    expect(() => applyAction(s, { type: 'finishSetup' })).toThrow(/Король/);
+  });
+
+  it('свою фигуру можно убрать', () => {
+    const s = run(createGame(), place('K', 'e1'), { type: 'remove', ...sq('e1') });
+    expect(s.pieces).toHaveLength(0);
+  });
+
+  it('после расстановки обоих начинается бой, первым ходит синий', () => {
+    const s = run(
+      createGame(),
+      place('K', 'e1'),
+      { type: 'finishSetup' },
+      place('K', 'e8'),
+      { type: 'finishSetup' },
+    );
+    expect(s.phase).toBe('battle');
+    expect(s.current).toBe(0);
+    expect(s.turn).toBe(1);
+  });
+});
+
+describe('бой', () => {
+  it('ход передаёт очередь сопернику', () => {
+    const s0 = battle([['K', 0, 'e1'], ['K', 1, 'e8']]);
+    const s1 = applyAction(s0, { type: 'move', pieceId: at(s0, 'e1').id, ...sq('e2') });
+    expect(at(s1, 'e2').type).toBe('K');
+    expect(s1.current).toBe(1);
+    expect(s1.turn).toBe(2);
+  });
+
+  it('нельзя ходить чужой фигурой и нельзя ходить не по правилам', () => {
+    const s = battle([['K', 0, 'e1'], ['K', 1, 'e8']]);
+    expect(() => applyAction(s, { type: 'move', pieceId: at(s, 'e8').id, ...sq('e7') })).toThrow(/соперника/);
+    expect(() => applyAction(s, { type: 'move', pieceId: at(s, 'e1').id, ...sq('e3') })).toThrow(RuleError);
+  });
+
+  it('атака снимает HP по силе атаки, атакующий остаётся на месте', () => {
+    const s0 = battle([['K', 0, 'e1'], ['Q', 0, 'd1'], ['K', 1, 'e8'], ['R', 1, 'd4']]);
+    const s1 = applyAction(s0, { type: 'attack', pieceId: at(s0, 'd1').id, targetId: at(s0, 'd4').id });
+    expect(at(s1, 'd4').hp).toBe(6 - 3);
+    expect(at(s1, 'd1').type).toBe('Q');
+    expect(s1.current).toBe(1);
+  });
+
+  it('фигура с 0 HP погибает и снимается с поля', () => {
+    const s0 = battle([['K', 0, 'e1'], ['Q', 0, 'd1'], ['K', 1, 'e8'], ['R', 1, 'd4', 3]]);
+    const s1 = applyAction(s0, { type: 'attack', pieceId: at(s0, 'd1').id, targetId: at(s0, 'd4').id });
+    expect(s1.pieces).toHaveLength(3);
+    expect(s1.log.some((e) => e.kind === 'death')).toBe(true);
+  });
+
+  it('гибель короля — победа соперника, дальше ходить нельзя', () => {
+    const s0 = battle([['K', 0, 'e1'], ['Q', 0, 'e5'], ['K', 1, 'e8', 2]]);
+    const s1 = applyAction(s0, { type: 'attack', pieceId: at(s0, 'e5').id, targetId: at(s0, 'e8').id });
+    expect(s1.phase).toBe('over');
+    expect(s1.winner).toBe(0);
+    expect(() => applyAction(s1, { type: 'skip' })).toThrow(RuleError);
+  });
+
+  it('нельзя атаковать недоступную цель', () => {
+    const s = battle([['K', 0, 'e1'], ['R', 0, 'a1'], ['K', 1, 'e8'], ['P', 1, 'a6']]);
+    expect(() => applyAction(s, { type: 'attack', pieceId: at(s, 'a1').id, targetId: at(s, 'a6').id })).toThrow(
+      RuleError,
+    );
+  });
+
+  it('пропуск хода', () => {
+    const s = applyAction(battle([['K', 0, 'e1'], ['K', 1, 'e8']]), { type: 'skip' });
+    expect(s.current).toBe(1);
+  });
+
+  it('applyAction не меняет исходное состояние', () => {
+    const s0 = battle([['K', 0, 'e1'], ['K', 1, 'e8']]);
+    const before = JSON.stringify(s0);
+    applyAction(s0, { type: 'move', pieceId: at(s0, 'e1').id, ...sq('e2') });
+    expect(JSON.stringify(s0)).toBe(before);
+  });
+});

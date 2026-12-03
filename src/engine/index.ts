@@ -1,2 +1,6 @@
-/** Rules engine: pure game logic, no UI imports. */
-export const BOARD_SIZE = 8;
+/** Движок правил: чистая логика игры, без интерфейса. */
+export * from './types';
+export * from './board';
+export * from './config';
+export * from './movement';
+export * from './game';
