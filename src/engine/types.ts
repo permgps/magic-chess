@@ -37,19 +37,28 @@ export interface GameState {
   pieces: Piece[];
   winner: PlayerId | null;
   nextId: number;
-  log: GameEvent[];
+  log: LogEntry[];
 }
 
-export type GameEvent =
-  | { kind: 'place'; pieceId: number; pieceType: PieceType; owner: PlayerId; to: Pos }
-  | { kind: 'remove'; pieceId: number }
-  | { kind: 'setupDone'; player: PlayerId }
-  | { kind: 'battleStart' }
-  | { kind: 'move'; pieceId: number; from: Pos; to: Pos }
-  | { kind: 'attack'; pieceId: number; targetId: number; damage: number }
-  | { kind: 'death'; pieceId: number; pieceType: PieceType; owner: PlayerId }
-  | { kind: 'skip'; player: PlayerId }
-  | { kind: 'victory'; winner: PlayerId };
+export type LogKind =
+  | 'place'
+  | 'remove'
+  | 'setupDone'
+  | 'battleStart'
+  | 'move'
+  | 'attack'
+  | 'damage'
+  | 'death'
+  | 'skip'
+  | 'victory'
+  | 'info';
+
+/** Запись лога: тип события и готовый текст для игрока. */
+export interface LogEntry {
+  turn: number;
+  kind: LogKind;
+  text: string;
+}
 
 export type Action =
   /** Поставить фигуру за игрока, который сейчас расставляется. */
