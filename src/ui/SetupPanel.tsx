@@ -11,6 +11,7 @@ import {
   type GameState,
 } from '../engine';
 import { abilityLines, attackText, moveText } from './format';
+import { ShieldIcon, SwordIcon } from './icons';
 import { ArtTile } from './PieceArt';
 
 export type SetupTab = Element | 'plain';
@@ -68,7 +69,7 @@ export function SetupPanel(p: Props) {
                 <ArtTile defId={d.id} size={48} />
                 <span className="nm">{d.name}</span>
                 <div className="sub">
-                  HP {d.hp} · Атк {d.atk}
+                  <SwordIcon /> {d.atk} · <ShieldIcon /> {d.hp}
                   {d.armor ? ` · Броня ${d.armor}` : ''} ·{' '}
                   <span style={{ color: full ? '#c4281c' : undefined }}>
                     {counts[d.type]}/{ARMY_QUOTA[d.type]}

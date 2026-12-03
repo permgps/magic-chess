@@ -1,5 +1,6 @@
-import { abilityError, effectiveAtk, ELEMENT_INFO, getDef, onOwnNode, type GameState, type Piece } from '../engine';
+import { abilityError, atkParts, effectiveAtk, ELEMENT_INFO, getDef, onOwnNode, type GameState, type Piece } from '../engine';
 import { GLYPH, statuses } from './format';
+import { ShieldIcon, SwordIcon } from './icons';
 import { PieceArt } from './PieceArt';
 
 export function PieceView({ piece, state }: { piece: Piece; state: GameState }) {
@@ -7,7 +8,10 @@ export function PieceView({ piece, state }: { piece: Piece; state: GameState }) 
     return (
       <div className="piece stone" title="Камень">
         {GLYPH.S}
-        <span className="hp">{piece.hp}</span>
+        <span className="hp">
+          <ShieldIcon />
+          {piece.hp}
+        </span>
       </div>
     );
   }
@@ -15,10 +19,15 @@ export function PieceView({ piece, state }: { piece: Piece; state: GameState }) 
   const hpCls = ratio <= 0.34 ? 'hp low' : ratio < 1 ? 'hp hurt' : 'hp';
   const match = onOwnNode(state, piece);
   const icons = statuses(state, piece).map((s) => s.icon).join('');
+  const atk = effectiveAtk(state, piece);
+  const bonus = atkParts(state, piece).reduce((sum, p) => sum + p.amount, 0);
   const ready =
     state.phase === 'battle' && getDef(piece.defId).abilities.some((id) => abilityError(state, piece, id) === null);
   return (
-    <div className={`piece p${piece.owner} ${match ? 'match' : ''}`}>
+    <div
+      className={`piece p${piece.owner} ${match ? 'match' : ''}`}
+      title={match ? 'На узле своей стихии: +1 Атк и +1 мана каждый ход' : undefined}
+    >
       <PieceArt defId={piece.defId} />
       {piece.element && <span className="tp">{GLYPH[piece.type]}</span>}
       {piece.element && <span className="el">{ELEMENT_INFO[piece.element].icon}</span>}
@@ -31,8 +40,14 @@ export function PieceView({ piece, state }: { piece: Piece; state: GameState }) 
           ✦
         </span>
       )}
-      <span className="atk">{effectiveAtk(state, piece)}</span>
-      <span className={hpCls}>{piece.hp}</span>
+      <span className={`atk ${bonus > 0 ? 'up' : bonus < 0 ? 'down' : ''}`} title="Атака">
+        <SwordIcon />
+        {atk}
+      </span>
+      <span className={hpCls} title="Здоровье">
+        <ShieldIcon />
+        {piece.hp}
+      </span>
     </div>
   );
 }

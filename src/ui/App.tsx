@@ -187,16 +187,16 @@ export function App() {
       <div className="topbar">
         <h1>Магические шахматы</h1>
         <button className="btn" onClick={undo} disabled={history.length < 2}>
-          ↶ Отменить
+          ↶ <span className="lbl">Отменить</span>
         </button>
-        <button className="btn" onClick={newGame}>
-          Новая партия
+        <button className="btn" onClick={newGame} title="Новая партия">
+          🆕 <span className="lbl">Новая партия</span>
         </button>
         <button className="btn" onClick={() => downloadText(`magic-chess-turn${state.turn}.json`, serializeState(state))}>
-          💾 Сохранить
+          💾 <span className="lbl">Сохранить</span>
         </button>
         <button className="btn" onClick={() => fileInput.current?.click()}>
-          📂 Загрузить
+          📂 <span className="lbl">Загрузить</span>
         </button>
         <input
           ref={fileInput}
@@ -210,20 +210,20 @@ export function App() {
           }}
         />
         <button className="btn" onClick={() => downloadText(`magic-chess-log-turn${state.turn}.txt`, logAsText(state))}>
-          📜 Лог в файл
+          📜 <span className="lbl">Лог в файл</span>
         </button>
-        <button className="btn" onClick={() => setModal('settings')}>
+        <button className="btn" onClick={() => setModal('settings')} title="Настройки партии">
           ⚙️
         </button>
         <button className="btn" onClick={() => setModal('help')}>
-          ❓ Правила
+          ❓ <span className="lbl">Правила</span>
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · v0.4</span>
+        <span className="hint">прототип · v0.5</span>
       </div>
 
       <div className="layout">
-        <div>
+        <div className="board-area">
           <Board
             state={state}
             selectedId={activeId}
@@ -231,8 +231,12 @@ export function App() {
             onCellClick={onCellClick}
             onHover={(pc) => setHovered(pc)}
           />
-          {state.phase !== 'setup' && <ManaTable state={state} onDebug={(player, element, delta) => dispatch({ type: 'debugMana', player, element, delta })} />}
         </div>
+        {state.phase !== 'setup' && (
+          <div className="mana-area">
+            <ManaTable state={state} onDebug={(player, element, delta) => dispatch({ type: 'debugMana', player, element, delta })} />
+          </div>
+        )}
 
         <div className="panel">
           {state.phase === 'setup' && (

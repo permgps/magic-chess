@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import {
   abilityCostLabel,
   abilityError,
   ABILITIES,
-  effectiveArmor,
-  effectiveAtk,
+  armorParts,
+  atkParts,
+  onOwnNode,
   ELEMENT_INFO,
   ELEMENTS,
   getDef,
@@ -15,9 +17,24 @@ import {
   type GameState,
   type Piece,
   type PlayerId,
+  type StatPart,
 } from '../engine';
 import { attackText, moveText, statuses } from './format';
+import { ShieldIcon, SwordIcon, Tip } from './icons';
 import { ArtTile } from './PieceArt';
+
+/** Бонусы к характеристике: зелёное «+1» (красное «−1») с подсказкой о причине. */
+function Bonuses({ parts }: { parts: StatPart[] }) {
+  return (
+    <>
+      {parts.map((p) => (
+        <Tip key={p.why} text={p.why} className={p.amount > 0 ? 'plus' : 'minus'}>
+          {p.amount > 0 ? `+${p.amount}` : `−${-p.amount}`}
+        </Tip>
+      ))}
+    </>
+  );
+}
 
 export function ManaTable({
   state,
@@ -26,6 +43,7 @@ export function ManaTable({
   state: GameState;
   onDebug: (player: PlayerId, element: Element, delta: number) => void;
 }) {
+  const [shown, setShown] = useState<Element | null>(null);
   return (
     <div className="card">
       <h3>Мана</h3>
@@ -34,8 +52,14 @@ export function ManaTable({
           <tr>
             <th />
             {ELEMENTS.map((e) => (
-              <th key={e} title={ELEMENT_INFO[e].name}>
-                {ELEMENT_INFO[e].icon}
+              <th key={e}>
+                <button
+                  className={`el-btn ${shown === e ? 'on' : ''}`}
+                  title={`${ELEMENT_INFO[e].name} — нажмите для описания`}
+                  onClick={() => setShown(shown === e ? null : e)}
+                >
+                  {ELEMENT_INFO[e].icon}
+                </button>
               </th>
             ))}
           </tr>
@@ -67,7 +91,43 @@ export function ManaTable({
           })}
         </tbody>
       </table>
-      <div className="hint">Зелёное «+N» — доход в начале следующего хода игрока. ▲▼ — правка для тестов.</div>
+      {shown && <ElementCard state={state} element={shown} onClose={() => setShown(null)} />}
+      <div className="hint">
+        Нажмите на значок стихии — её описание. Зелёное «+N» — доход в начале следующего хода игрока. ▲▼ — правка
+        для тестов.
+      </div>
+    </div>
+  );
+}
+
+function ElementCard({ state, element, onClose }: { state: GameState; element: Element; onClose: () => void }) {
+  const info = ELEMENT_INFO[element];
+  const trait = TRAITS[element];
+  const count = (p: PlayerId) => state.pieces.filter((pc) => pc.owner === p && pc.element === element).length;
+  const onNode = (p: PlayerId) =>
+    state.pieces.filter((pc) => pc.owner === p && pc.element === element && onOwnNode(state, pc)).length;
+  return (
+    <div className="el-card" style={{ borderColor: info.color, background: info.color + '55' }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <b>
+          {info.icon} {info.name}
+        </b>
+        <button className="btn small" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+      <div>
+        <b>Черта «{trait.name}»</b>: {trait.text}
+      </div>
+      <div className="hint" style={{ color: '#444' }}>
+        Мана этой стихии тратится на магию фигур этой стихии. Доход: +1 за каждую свою фигуру этой стихии на узле{' '}
+        {info.icon}
+        {state.settings.kingIncome ? ` и +1, если король этой стихии` : ''}.
+      </div>
+      <div className="hint" style={{ color: '#444' }}>
+        Фигур этой стихии: синий {count(0)} (на своих узлах {onNode(0)}), красный {count(1)} (на своих узлах{' '}
+        {onNode(1)}).
+      </div>
     </div>
   );
 }
@@ -95,8 +155,9 @@ export function PieceInfo({ state, piece, canCommand, activeAbility, prompt, onA
   }
   const def = getDef(piece.defId);
   const st = statuses(state, piece);
-  const atk = effectiveAtk(state, piece);
-  const armor = effectiveArmor(state, piece);
+  const parts = atkParts(state, piece);
+  const aParts = armorParts(state, piece);
+  const match = onOwnNode(state, piece);
   return (
     <div className="card info">
       <h3>Фигура</h3>
@@ -109,10 +170,25 @@ export function PieceInfo({ state, piece, canCommand, activeAbility, prompt, onA
         </span>
       </div>
       <div className="stats">
-        HP {piece.hp}/{piece.maxHp} · Атк {atk}
-        {atk !== piece.atk && <span className="hint"> (база {piece.atk})</span>}
-        {armor > 0 && ` · Броня ${armor}`}
+        <span className="stat atk-stat">
+          <SwordIcon /> Атк {piece.atk}
+          <Bonuses parts={parts} />
+        </span>
+        <span className="stat hp-stat">
+          <ShieldIcon /> HP {piece.hp}/{piece.maxHp}
+        </span>
+        {(piece.armor > 0 || aParts.length > 0) && (
+          <span className="stat">
+            Броня {piece.armor}
+            <Bonuses parts={aParts} />
+          </span>
+        )}
       </div>
+      {match && piece.element && (
+        <div className="match-note">
+          ✨ Стоит на узле своей стихии ({ELEMENT_INFO[piece.element].icon}): +1 Атк и +1 мана каждый ход
+        </div>
+      )}
       <div className="desc">
         Ход: {moveText(def.move)}. Атака: {attackText(def.attack)}.
       </div>

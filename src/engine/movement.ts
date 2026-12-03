@@ -34,28 +34,47 @@ function adjacentAllies(s: GameState, pc: Piece): Piece[] {
   return s.pieces.filter((o) => o.owner === pc.owner && o.id !== pc.id && chebyshev(o, pc) === 1);
 }
 
-/** Итоговая атака фигуры против цели (если цель известна). */
-export function effectiveAtk(s: GameState, pc: Piece, target?: Piece): number {
+/** Слагаемое к характеристике и его причина — для подсказок в интерфейсе. */
+export interface StatPart {
+  amount: number;
+  why: string;
+}
+
+/** Бонусы и штрафы к базовой атаке (pc.atk) прямо сейчас. */
+export function atkParts(s: GameState, pc: Piece, target?: Piece): StatPart[] {
   const def = getDef(pc.defId);
-  let atk = pc.atk - pc.curse;
+  const parts: StatPart[] = [];
   const targetIsFirefly = target ? getDef(target.defId).passive.firefly : false;
-  if (onOwnNode(s, pc) && !targetIsFirefly) atk += MATCH_ATTACK_BONUS;
+  if (onOwnNode(s, pc) && !targetIsFirefly) parts.push({ amount: MATCH_ATTACK_BONUS, why: 'стоит на узле своей стихии' });
   const allies = adjacentAllies(s, pc);
-  if (pc.element === 'fire' && allies.some((a) => getDef(a.defId).passive.auraFireAtk)) atk += 1;
-  if (def.passive.devotee && allies.some((a) => a.type === 'K')) atk += 1;
-  if (def.passive.idleAtk === 'tower') atk += Math.min(3, pc.idle);
+  if (pc.element === 'fire' && allies.some((a) => getDef(a.defId).passive.auraFireAtk)) {
+    parts.push({ amount: 1, why: 'аура Владыки пламени рядом' });
+  }
+  if (def.passive.devotee && allies.some((a) => a.type === 'K')) parts.push({ amount: 1, why: 'рядом свой король' });
+  if (def.passive.idleAtk === 'tower' && pc.idle > 0) parts.push({ amount: Math.min(3, pc.idle), why: 'накопление (не атаковал)' });
   if (def.passive.idleAtk === 'sentinel') {
     const ownerPrevTurn = s.current === pc.owner ? s.turn - 2 : s.turn - 1;
-    if (pc.lastMovedTurn !== ownerPrevTurn) atk += 1;
+    if (pc.lastMovedTurn !== ownerPrevTurn) parts.push({ amount: 1, why: 'не двигался в прошлый ход' });
   }
-  return Math.max(0, atk);
+  if (pc.curse > 0) parts.push({ amount: -pc.curse, why: 'проклятие' });
+  return parts;
+}
+
+/** Итоговая атака фигуры против цели (если цель известна). */
+export function effectiveAtk(s: GameState, pc: Piece, target?: Piece): number {
+  return Math.max(0, pc.atk + atkParts(s, pc, target).reduce((sum, p) => sum + p.amount, 0));
+}
+
+/** Бонусы к базовой броне (pc.armor). */
+export function armorParts(s: GameState, pc: Piece): StatPart[] {
+  return adjacentAllies(s, pc).some((a) => getDef(a.defId).passive.auraArmor)
+    ? [{ amount: 1, why: 'аура Горного короля рядом' }]
+    : [];
 }
 
 /** Итоговая броня (с аурой Горного короля). */
 export function effectiveArmor(s: GameState, pc: Piece): number {
-  let armor = pc.armor;
-  if (adjacentAllies(s, pc).some((a) => getDef(a.defId).passive.auraArmor)) armor += 1;
-  return armor;
+  return pc.armor + armorParts(s, pc).reduce((sum, p) => sum + p.amount, 0);
 }
 
 /** Первая фигура на линии из from в направлении d, не дальше range. */

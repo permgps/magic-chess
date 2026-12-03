@@ -118,7 +118,6 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .prompt { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #efe6ff; font-size: 13px; color: #4b2a8c; }
 .settings label { display: block; margin: 8px 0; }
 .card + .card { margin-top: 0; }
-.layout > div:first-child { display: flex; flex-direction: column; gap: 10px; }
 .mana td { font-variant-numeric: tabular-nums; }
 .help h3 { margin-bottom: 4px; }
 .help p, .help li { font-size: 14px; }
@@ -140,3 +139,76 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .piece .mg.ready { background: #7b3fe4; color: #fff; box-shadow: 0 0 6px 2px rgba(150, 90, 255, 0.75); }
 .card.info .sec { clear: both; margin: 8px 0 2px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b6478; }
 .card.info .sec.magic { color: #5a2ea6; }
+
+/* ---------- v0.5: раскладка ---------- */
+.layout { display: grid; grid-template-columns: auto minmax(320px, 520px); grid-template-areas: 'board panel' 'mana panel'; gap: 12px 16px; align-items: start; justify-content: start; }
+.board-area { grid-area: board; }
+.mana-area { grid-area: mana; }
+.panel { grid-area: panel; min-width: 0; max-width: none; }
+
+/* значки меча и щита */
+.ico { width: 1em; height: 1em; vertical-align: -0.12em; margin-right: 1px; flex: none; }
+.piece .atk, .piece .hp { display: inline-flex; align-items: center; gap: 1px; }
+.piece .atk.up { background: #a87800; }
+.piece .atk.down { background: #8e1d14; }
+
+/* шахматный тип над фишкой — крупнее */
+.piece .tp { top: calc(var(--cell) * -0.15); width: calc(var(--cell) * 0.32); height: calc(var(--cell) * 0.32); min-width: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: calc(var(--cell) * 0.28); line-height: 1; }
+.art-tile .tp { width: 22px; height: 22px; min-width: 0; display: flex; align-items: center; justify-content: center; font-size: 19px; line-height: 1; border-radius: 50%; }
+
+/* фигура на узле своей стихии */
+.piece.match { box-shadow: 0 0 0 3px #f2b705, 0 0 12px 5px rgba(255, 190, 0, 0.85); }
+.piece.match .el { background: #ffe07a; border-radius: 50%; box-shadow: 0 0 0 2px #f2b705; line-height: 1.1; }
+.match-note { font-size: 12px; background: #fff6d6; border: 1px solid #f2d36b; border-radius: 6px; padding: 4px 8px; margin: 4px 0; color: #6b4e00; }
+
+/* характеристики в карточке */
+.info .stats { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.info .stat { white-space: nowrap; }
+.info .atk-stat .ico { color: #555; }
+.info .hp-stat .ico { color: #2b8a3e; }
+
+/* подсказки */
+.tip { position: relative; cursor: help; font-weight: 700; margin-left: 3px; border-bottom: 1px dotted currentColor; }
+.tip.plus { color: #2b8a3e; }
+.tip.minus { color: #c4281c; }
+.tip-pop { display: none; position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%); background: #2a2335; color: #fff; font-weight: 400; font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 20; }
+.tip:hover .tip-pop, .tip.open .tip-pop { display: block; }
+
+/* стихии в таблице маны */
+.el-btn { border: 1px solid transparent; background: none; font-size: 17px; padding: 1px 4px; border-radius: 6px; line-height: 1.2; }
+.el-btn:hover, .el-btn.on { border-color: var(--accent); background: #efedfb; }
+.el-card { border: 2px solid; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- телефоны и узкие экраны ---------- */
+@media (max-width: 980px) {
+  :root { --cell: min(calc((100vw - 34px) / 8), 68px); }
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'board' 'panel' 'mana'; }
+  .board-area { justify-self: center; }
+}
+@media (max-width: 640px) {
+  .app { padding: 6px; }
+  .topbar { gap: 5px; margin-bottom: 6px; }
+  .topbar h1 { font-size: 17px; width: 100%; margin: 0; }
+  .topbar .lbl, .topbar .hint { display: none; }
+  .topbar .btn { padding: 6px 9px; font-size: 15px; }
+  .board-wrap { grid-template-columns: 12px auto; grid-template-rows: auto 14px; }
+  .ranks, .files { font-size: 10px; }
+  .piece { border-width: 2px; }
+  .piece .atk, .piece .hp { font-size: 10px; min-width: 0; padding: 0 2px; line-height: 14px; bottom: -6px; }
+  .piece .atk { left: -5px; }
+  .piece .hp { right: -5px; }
+  .piece .el { font-size: 11px; top: -5px; right: -5px; }
+  .piece .st { font-size: 9px; }
+  .piece .mg { font-size: 9px; width: 13px; line-height: 13px; bottom: -8px; }
+  .cell .node { font-size: 9px; top: 1px; left: 1px; }
+  .palette { grid-template-columns: 1fr; max-height: 55vh; }
+  .el-tab { padding: 4px 10px; font-size: 13px; }
+  .card { padding: 8px 10px; }
+  .mana { font-size: 11px; }
+  .mana .dbg button { font-size: 11px; line-height: 11px; padding: 0 2px; }
+  .el-btn { font-size: 15px; padding: 1px 2px; }
+  .log { max-height: 160px; }
+  .modal-back { padding: 10px 6px; }
+  .modal { padding: 12px 14px; }
+  .tip-pop { white-space: normal; width: 180px; }
+}
