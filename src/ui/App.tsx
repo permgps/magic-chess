@@ -66,7 +66,7 @@ function pickRandom(type: PieceType): string {
   return options[Math.floor(Math.random() * options.length)].id;
 }
 
-const AI_TIME_MS = 5000;
+const AI_TIME_MS = 3000;
 const AI_MIN_DELAY_MS = 500;
 
 interface AbilityMode {
