@@ -23,7 +23,16 @@ export type AbilityId =
   | 'raise_dead' | 'reap' | 'drain' | 'curse'
   | 'mask_swap' | 'mind_swap' | 'false_trail' | 'blind' | 'trick_swap'
   | 'haste' | 'stasis' | 'rewind' | 'time_jump'
-  | 'bless' | 'holy_ray' | 'shield' | 'cleanse' | 'squire_swap';
+  | 'bless' | 'holy_ray' | 'shield' | 'cleanse' | 'squire_swap'
+  // v0.3: магия для фигур, у которых были только свойства
+  | 'flame_crown' | 'incinerate' | 'flash' | 'ignite' | 'fire_bolt'
+  | 'royal_tide' | 'splash_heal' | 'shell' | 'sting'
+  | 'flutter' | 'blow' | 'dive'
+  | 'stoneskin' | 'pebble_throw' | 'dig' | 'clay_wall'
+  | 'terror' | 'reassemble' | 'bite' | 'infect'
+  | 'mirror_shield' | 'phantom_veil' | 'tumble'
+  | 'toll' | 'quicksand' | 'postpone' | 'resonance'
+  | 'smite' | 'prayer' | 'dazzle';
 
 export interface Piece {
   id: number;
@@ -65,6 +74,8 @@ export interface Settings {
   /** Нижняя половина узлов — зеркало верхней. */
   mirrorNodes: boolean;
   startMana: number;
+  /** Король каждый ход приносит +1 ману своей стихии. */
+  kingIncome: boolean;
   firstPlayer: PlayerId;
 }
 

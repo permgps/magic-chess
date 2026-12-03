@@ -139,8 +139,9 @@ export function standardArmyActions(
 export function incomePreview(s: GameState, player: PlayerId): Mana {
   const inc = emptyMana();
   for (const pc of s.pieces) {
-    if (pc.owner !== player || isStone(pc) || !pc.element || !onOwnNode(s, pc)) continue;
-    inc[pc.element] += getDef(pc.defId).passive.income ?? MATCH_INCOME;
+    if (pc.owner !== player || isStone(pc) || !pc.element) continue;
+    if (s.settings.kingIncome && pc.type === 'K') inc[pc.element] += 1;
+    if (onOwnNode(s, pc)) inc[pc.element] += getDef(pc.defId).passive.income ?? MATCH_INCOME;
   }
   return inc;
 }

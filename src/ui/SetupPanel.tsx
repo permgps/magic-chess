@@ -76,10 +76,14 @@ export function SetupPanel(p: Props) {
                 </div>
                 <div className="sub">Ход: {moveText(d.move)}</div>
                 {d.attack.kind !== d.move.kind && <div className="sub">Атака: {attackText(d.attack)}</div>}
-                {d.text && <div className="desc">{d.text}</div>}
+                {d.text && (
+                  <div className="desc">
+                    <b>Свойство:</b> {d.text}
+                  </div>
+                )}
                 {abilityLines(d).map((l) => (
                   <div key={l} className="desc ab">
-                    ✦ {l}
+                    <b>✦ Магия:</b> {l}
                   </div>
                 ))}
               </button>

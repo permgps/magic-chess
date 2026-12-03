@@ -219,7 +219,7 @@ export function App() {
           ❓ Правила
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · v0.3</span>
+        <span className="hint">прототип · v0.4</span>
       </div>
 
       <div className="layout">

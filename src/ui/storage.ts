@@ -1,4 +1,4 @@
-import { ELEMENT_INFO, getDef, hasDef, PLAYER_NAME, squareName, type GameState } from '../engine';
+import { DEFAULT_SETTINGS, ELEMENT_INFO, getDef, hasDef, PLAYER_NAME, squareName, type GameState } from '../engine';
 
 const AUTOSAVE_KEY = 'magic-chess-autosave';
 const FORMAT = 'magic-chess';
@@ -23,6 +23,7 @@ export function parseSave(text: string): GameState {
   if (!Array.isArray(s.pieces) || !Array.isArray(s.nodes) || !s.mana || !s.settings) {
     throw new Error('Сохранение повреждено');
   }
+  s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
   for (const pc of s.pieces) if (!hasDef(pc.defId)) throw new Error(`Неизвестная фигура в сохранении: ${pc.defId}`);
   return s;
 }
@@ -61,7 +62,7 @@ export function logAsText(state: GameState): string {
   const st = state.settings;
   lines.push(
     `Настройки: урон по своим ${st.friendlyFire ? 'вкл' : 'выкл'}, зеркальные узлы ${st.mirrorNodes ? 'вкл' : 'выкл'}, ` +
-      `стартовая мана ${st.startMana}, первым ходит ${PLAYER_NAME[st.firstPlayer].toLowerCase()}`,
+      `стартовая мана ${st.startMana}, мана от короля ${st.kingIncome ? 'вкл' : 'выкл'}, первым ходит ${PLAYER_NAME[st.firstPlayer].toLowerCase()}`,
   );
   lines.push('');
   lines.push('Узлы (ряд 8 сверху):');

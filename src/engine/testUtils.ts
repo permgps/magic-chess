@@ -22,7 +22,7 @@ export function uniformNodes(e: Element): Element[][] {
 export function battle(specs: Spec[], opts: BattleOpts = {}): GameState {
   return createBattle(
     specs.map(([def, owner, square, hp]) => ({ def: def.length === 1 ? `plain_${def}` : def, owner, ...sq(square), hp })),
-    { current: opts.current, settings: opts.settings, nodes: opts.nodes ?? uniformNodes('light') },
+    { current: opts.current, settings: { startMana: 0, kingIncome: false, ...opts.settings }, nodes: opts.nodes ?? uniformNodes('light') },
   );
 }
 

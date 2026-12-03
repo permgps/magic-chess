@@ -116,12 +116,14 @@ export function PieceInfo({ state, piece, canCommand, activeAbility, prompt, onA
       <div className="desc">
         Ход: {moveText(def.move)}. Атака: {attackText(def.attack)}.
       </div>
+      <div className="sec">Свойство</div>
       {piece.element && (
         <div className="desc">
           <b>{TRAITS[piece.element].name}</b>: {TRAITS[piece.element].text}
         </div>
       )}
       {def.text && <div className="desc">{def.text}</div>}
+      {!piece.element && !def.text && <div className="desc hint">нет</div>}
       {st.length > 0 && (
         <div className="effects">
           {st.map((x) => (
@@ -129,6 +131,11 @@ export function PieceInfo({ state, piece, canCommand, activeAbility, prompt, onA
               {x.icon} {x.text}
             </div>
           ))}
+        </div>
+      )}
+      {def.abilities.length > 0 && (
+        <div className="sec magic">
+          Магия <span className="hint">· мана {piece.element ? `${state.mana[piece.owner][piece.element]}${ELEMENT_INFO[piece.element].icon}` : '—'}</span>
         </div>
       )}
       {def.abilities.map((id) => {

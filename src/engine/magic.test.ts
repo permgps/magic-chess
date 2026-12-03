@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { sq } from './board';
+import { ELEMENTS } from './elements';
+import { applyAction, createBattle, createGame } from './game';
+import { attackTargets, effectiveAtk, legalMoves } from './movement';
+import { PIECE_DEFS } from './pieces';
+import { at, battle, uniformNodes, type BattleOpts, type Spec } from './testUtils';
+import type { AbilityId, GameState } from './types';
+
+function b(specs: Spec[], opts: BattleOpts = {}): GameState {
+  const s = battle(specs, { nodes: uniformNodes('death'), ...opts });
+  for (const p of [0, 1] as const) for (const e of ELEMENTS) s.mana[p][e] = 10;
+  return s;
+}
+const cast = (s: GameState, from: string, id: AbilityId, ...targets: string[]) =>
+  applyAction(s, { type: 'ability', pieceId: at(s, from).id, abilityId: id, targets: targets.map(sq) });
+
+describe('магия у каждой фигуры', () => {
+  it('у всех 64 фигур есть хотя бы одна способность', () => {
+    expect(PIECE_DEFS.filter((d) => d.abilities.length === 0).map((d) => d.name)).toEqual([]);
+  });
+
+  it('Огненная стрела бьёт первого врага на диагонали до 4 клеток', () => {
+    const s0 = b([['fire_imp', 0, 'a2'], ['R', 1, 'e6']]);
+    const s = cast(s0, 'a2', 'fire_bolt', 'e6');
+    expect(at(s, 'e6').hp).toBe(at(s0, 'e6').hp - 1);
+  });
+
+  it('Испепеление: 2 урона сразу и 1 в начале хода хозяина цели', () => {
+    const s0 = b([['fire_queen', 0, 'd1'], ['R', 1, 'd4']]);
+    const s = cast(s0, 'd1', 'incinerate', 'd4');
+    expect(at(s, 'd4').hp).toBe(at(s0, 'd4').hp - 3);
+  });
+
+  it('Пикирование: перелёт вперёд и сразу атака', () => {
+    const s0 = b([['air_swift', 0, 'a2'], ['P', 0, 'a3'], ['P', 1, 'b6', 5]]);
+    let s = cast(s0, 'a2', 'dive', 'a5');
+    expect(s.current).toBe(0);
+    expect(s.bonus?.allow).toBe('attack');
+    s = applyAction(s, { type: 'attack', pieceId: at(s, 'a5').id, targetId: at(s, 'b6').id });
+    expect(at(s, 'b6').hp).toBeLessThan(5);
+    expect(s.current).toBe(1);
+  });
+
+  it('Копать: +1 мана Земли, на узле Земли +2', () => {
+    expect(cast(b([['earth_miner', 0, 'a2']]), 'a2', 'dig').mana[0].earth).toBe(11);
+    expect(cast(b([['earth_miner', 0, 'a2']], { nodes: uniformNodes('earth') }), 'a2', 'dig').mana[0].earth).toBe(12);
+  });
+
+  it('Ужас: враг не ходит и не атакует свой ход', () => {
+    const s = cast(b([['death_knight', 0, 'a1'], ['R', 1, 'b3'], ['P', 0, 'b2']]), 'a1', 'terror', 'b3');
+    expect(legalMoves(s, at(s, 'b3'))).toEqual([]);
+    expect(attackTargets(s, at(s, 'b3'))).toEqual([]);
+  });
+
+  it('Кувырок: Шут меняется местами с соседним врагом', () => {
+    const s0 = b([['illusion_jester', 0, 'a2'], ['P', 1, 'b3']]);
+    const s = cast(s0, 'a2', 'tumble', 'b3');
+    expect(at(s, 'a2').id).toBe(at(s0, 'b3').id);
+    expect(at(s, 'b3').id).toBe(at(s0, 'a2').id);
+  });
+
+  it('Бой часов: Страж часов сразу получает +3 Атк', () => {
+    const s0 = b([['time_rook', 0, 'a1']]);
+    const before = effectiveAtk(s0, at(s0, 'a1'));
+    const s = cast(s0, 'a1', 'toll');
+    expect(effectiveAtk(s, at(s, 'a1'))).toBe(before + 3);
+  });
+
+  it('Уйти в панцирь: щит поглощает удар', () => {
+    let s = cast(b([['water_crab', 0, 'a2'], ['R', 1, 'a5']]), 'a2', 'shell');
+    const hp = at(s, 'a2').hp;
+    s = applyAction(s, { type: 'attack', pieceId: at(s, 'a5').id, targetId: at(s, 'a2').id });
+    expect(at(s, 'a2').hp).toBe(hp);
+    expect(at(s, 'a2').shield).toBe(false);
+  });
+});
+
+describe('ускоренная мана', () => {
+  it('по умолчанию у игроков по 3 маны каждой стихии', () => {
+    expect(createGame({ seed: 1 }).settings.startMana).toBe(3);
+    const s = createBattle([{ def: 'plain_K', owner: 0, x: 4, y: 7 }, { def: 'plain_K', owner: 1, x: 4, y: 0 }]);
+    expect(s.mana[0].fire).toBe(3);
+    expect(s.mana[1].light).toBe(3);
+  });
+
+  it('король приносит +1 ману своей стихии каждый ход (настройка)', () => {
+    const specs: Spec[] = [['fire_king', 0, 'e1'], ['K', 1, 'e8']];
+    expect(battle(specs, { nodes: uniformNodes('death'), settings: { kingIncome: true } }).mana[0].fire).toBe(1);
+    expect(battle(specs, { nodes: uniformNodes('death') }).mana[0].fire).toBe(0);
+  });
+});
