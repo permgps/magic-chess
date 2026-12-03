@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ABILITIES,
   abilityTargets,
@@ -25,7 +25,8 @@ import {
 } from '../engine';
 import { Board, type CellMarks } from './Board';
 import { ManaTable, PieceInfo } from './BattlePanel';
-import { Modal, SettingsForm } from './Modals';
+import { HelpContent, Modal, SettingsForm } from './Modals';
+import { downloadText, loadAutosave, logAsText, parseSave, saveAutosave, serializeState } from './storage';
 import { SetupPanel, type SetupTab } from './SetupPanel';
 import './styles.css';
 
@@ -38,7 +39,7 @@ interface AbilityMode {
 }
 
 export function App() {
-  const [history, setHistory] = useState<GameState[]>(() => [createGame({ seed: randomSeed() })]);
+  const [history, setHistory] = useState<GameState[]>(() => [loadAutosave() ?? createGame({ seed: randomSeed() })]);
   const state = history[history.length - 1];
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [hovered, setHovered] = useState<Piece | null>(null);
@@ -46,7 +47,20 @@ export function App() {
   const [tab, setTab] = useState<SetupTab>('fire');
   const [placeDefId, setPlaceDefId] = useState('fire_king');
   const [ability, setAbility] = useState<AbilityMode | null>(null);
-  const [modal, setModal] = useState<'settings' | null>(null);
+  const [modal, setModal] = useState<'settings' | 'help' | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => saveAutosave(state), [state]);
+
+  async function loadFile(file: File) {
+    try {
+      const loaded = parseSave(await file.text());
+      setHistory([loaded]);
+      resetUi();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить файл');
+    }
+  }
 
   function dispatch(...actions: Action[]): boolean {
     let next = state;
@@ -178,6 +192,32 @@ export function App() {
         <button className="btn" onClick={newGame}>
           Новая партия
         </button>
+        <button className="btn" onClick={() => downloadText(`magic-chess-turn${state.turn}.json`, serializeState(state))}>
+          💾 Сохранить
+        </button>
+        <button className="btn" onClick={() => fileInput.current?.click()}>
+          📂 Загрузить
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void loadFile(f);
+            e.target.value = '';
+          }}
+        />
+        <button className="btn" onClick={() => downloadText(`magic-chess-log-turn${state.turn}.txt`, logAsText(state))}>
+          📜 Лог в файл
+        </button>
+        <button className="btn" onClick={() => setModal('settings')}>
+          ⚙️
+        </button>
+        <button className="btn" onClick={() => setModal('help')}>
+          ❓ Правила
+        </button>
         <span className="spacer" />
         <span className="hint">прототип · v0.3</span>
       </div>
@@ -283,6 +323,11 @@ export function App() {
         </div>
       </div>
 
+      {modal === 'help' && (
+        <Modal title="Правила (кратко)" onClose={() => setModal(null)}>
+          <HelpContent />
+        </Modal>
+      )}
       {modal === 'settings' && (
         <Modal title="Настройки партии" onClose={() => setModal(null)}>
           <SettingsForm
