@@ -90,3 +90,13 @@ describe('ускоренная мана', () => {
     expect(battle(specs, { nodes: uniformNodes('death') }).mana[0].fire).toBe(0);
   });
 });
+
+describe('состояния при расстановке', () => {
+  it('у только что поставленной фигуры нет стазиса, задержки и ослепления', async () => {
+    const { isBlind, isDelayed, isInStasis } = await import('./movement');
+    let s = createGame({ seed: 1 });
+    s = applyAction(s, { type: 'place', defId: 'fire_king', ...sq('e1') });
+    const pc = s.pieces[0];
+    expect([isBlind(s, pc), isDelayed(s, pc), isInStasis(s, pc)]).toEqual([false, false, false]);
+  });
+});

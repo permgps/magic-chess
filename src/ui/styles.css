@@ -212,3 +212,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .modal { padding: 12px 14px; }
   .tip-pop { white-space: normal; width: 180px; }
 }
+
+/* шахматный тип: кружок по размеру значка */
+.piece .tp { top: calc(var(--cell) * -0.12); width: calc(var(--cell) * 0.25); height: calc(var(--cell) * 0.25); font-size: calc(var(--cell) * 0.27); border-width: 1px; overflow: hidden; }
+.art-tile .tp { width: 18px; height: 18px; font-size: 19px; overflow: hidden; }
+.tp .tg { width: 84%; height: 84%; }
+.piece .tp { font-size: 0; }
+.art-tile .tp { width: 20px; height: 20px; font-size: 0; color: #2a2335; }

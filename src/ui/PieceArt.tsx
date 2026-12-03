@@ -1,11 +1,23 @@
-import { ELEMENT_INFO, getDef } from '../engine';
+import { ELEMENT_INFO, getDef, type PieceType } from '../engine';
 import { ART } from './art';
 import { GLYPH } from './format';
 
-/** Рисунок фигуры. Для фигур без рисунка (без стихии) — шахматный значок. */
+/** Векторный значок шахматного типа (не зависит от шрифтов и эмодзи). */
+export function TypeGlyph({ type }: { type: PieceType }) {
+  const art = ART[`chess_${type}`];
+  if (!art) return <>{GLYPH[type]}</>;
+  return (
+    <svg className="tg" viewBox="0 0 512 512" aria-hidden="true">
+      <path d={art.d} fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Рисунок фигуры. Для фигур без стихии — шахматный силуэт. */
 export function PieceArt({ defId, className = '' }: { defId: string; className?: string }) {
-  const art = ART[defId];
-  if (!art) return <span className={`art glyph ${className}`}>{GLYPH[getDef(defId).type]}</span>;
+  const def = getDef(defId);
+  const art = ART[defId] ?? ART[`chess_${def.type}`];
+  if (!art) return <span className={`art glyph ${className}`}>{GLYPH[def.type]}</span>;
   return (
     <svg className={`art ${className}`} viewBox="0 0 512 512" aria-hidden="true">
       <path d={art.d} fill="currentColor" />
@@ -20,7 +32,11 @@ export function ArtTile({ defId, size }: { defId: string; size: number }) {
   return (
     <span className="art-tile" style={{ width: size, height: size, background: bg }}>
       <PieceArt defId={defId} />
-      <span className="tp">{GLYPH[def.type]}</span>
+      {def.element && (
+        <span className="tp">
+          <TypeGlyph type={def.type} />
+        </span>
+      )}
     </span>
   );
 }

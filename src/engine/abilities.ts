@@ -4,6 +4,7 @@ import { ELEMENT_INFO } from './elements';
 import {
   enemiesOnLines,
   firstOnLine,
+  isDelayed,
   isInStasis,
   lineOf,
   nextTurnOf,
@@ -772,7 +773,7 @@ const EXTRA: AbilityDef[] = [
     prompts: [], steps: [],
     condition: (s, c) => {
       const near = alliesAround(s, c, 2);
-      const any = near.some((p) => s.pending.some((d) => d.targetId === p.id) || p.delayedUntil >= s.turn);
+      const any = near.some((p) => s.pending.some((d) => d.targetId === p.id) || isDelayed(s, p));
       return any ? null : 'Рядом нет отложенного урона и задержек';
     },
     apply(s, c) {

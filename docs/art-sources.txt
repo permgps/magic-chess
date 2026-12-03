@@ -63,3 +63,9 @@ light_novice lorc/prayer
 light_firefly delapouite/flying-beetle
 light_squire delapouite/knight-banner
 stone lorc/stone-block
+chess_K skoll/chess-king
+chess_Q skoll/chess-queen
+chess_R skoll/chess-rook
+chess_B skoll/chess-bishop
+chess_N skoll/chess-knight
+chess_P skoll/chess-pawn

@@ -20,9 +20,10 @@ export function nextTurnOf(s: GameState, owner: PlayerId): number {
   return s.current === owner ? s.turn + 2 : s.turn + 1;
 }
 
-export const isDelayed = (s: GameState, pc: Piece) => s.turn <= pc.delayedUntil;
-export const isBlind = (s: GameState, pc: Piece) => s.turn <= pc.blindUntil;
-export const isInStasis = (s: GameState, pc: Piece) => s.turn <= pc.stasisUntil;
+// Значение 0 — «эффекта нет» (ходы считаются с 1; во время расстановки ход 0).
+export const isDelayed = (s: GameState, pc: Piece) => pc.delayedUntil > 0 && s.turn <= pc.delayedUntil;
+export const isBlind = (s: GameState, pc: Piece) => pc.blindUntil > 0 && s.turn <= pc.blindUntil;
+export const isInStasis = (s: GameState, pc: Piece) => pc.stasisUntil > 0 && s.turn <= pc.stasisUntil;
 export const isStone = (pc: Piece) => pc.type === 'S';
 
 /** Стоит ли фигура на узле своей стихии. */

@@ -1,7 +1,7 @@
 import { abilityError, atkParts, effectiveAtk, ELEMENT_INFO, getDef, onOwnNode, type GameState, type Piece } from '../engine';
 import { GLYPH, statuses } from './format';
 import { ShieldIcon, SwordIcon } from './icons';
-import { PieceArt } from './PieceArt';
+import { PieceArt, TypeGlyph } from './PieceArt';
 
 export function PieceView({ piece, state }: { piece: Piece; state: GameState }) {
   if (piece.type === 'S') {
@@ -29,7 +29,11 @@ export function PieceView({ piece, state }: { piece: Piece; state: GameState }) 
       title={match ? 'На узле своей стихии: +1 Атк и +1 мана каждый ход' : undefined}
     >
       <PieceArt defId={piece.defId} />
-      {piece.element && <span className="tp">{GLYPH[piece.type]}</span>}
+      {piece.element && (
+        <span className="tp">
+          <TypeGlyph type={piece.type} />
+        </span>
+      )}
       {piece.element && <span className="el">{ELEMENT_INFO[piece.element].icon}</span>}
       {icons && <span className="st">{icons}</span>}
       {state.phase === 'battle' && getDef(piece.defId).abilities.length > 0 && (
