@@ -33,6 +33,12 @@ interface GameStats {
   charmCost: number;
   charmIds: string[];
   decks: string[][];
+  starter: number; // кто ходит первым
+  kingHp: number[]; // HP королей в конце
+  material: number[]; // сумма HP фигур (без королей и камней) в конце
+  pieces: number[]; // число фигур (без камней) в конце
+  snap: Record<number, { material: number[]; kingHp: number[] }>; // срезы по полуходам
+  firstDeath: number; // полуход первой гибели
 }
 
 function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: number, deck: number): GameStats {
@@ -50,7 +56,12 @@ function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: num
   const st: GameStats = {
     seed, winner: null, plies: 0, income: 0, spells: 0, spellCost: 0, attacks: 0, advance: 0, deaths: 0, kingMagicDmg: 0,
     charms: 0, charmCost: 0, charmIds: [], decks: [],
+    starter: s.current, kingHp: [], material: [], pieces: [], snap: {}, firstDeath: -1,
   };
+  const side = (st0: GameState) => ({
+    material: [0, 1].map((o) => st0.pieces.filter((p) => p.owner === o && p.type !== 'K' && p.type !== 'S').reduce((a, p) => a + p.hp, 0)),
+    kingHp: [0, 1].map((o) => st0.pieces.find((p) => p.owner === o && p.type === 'K')?.hp ?? 0),
+  });
   let incomeSamples = 0;
   let advSamples = 0;
   let lastTurn = -1;
@@ -83,7 +94,13 @@ function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: num
       st.kingMagicDmg += Math.max(0, kingHp - after);
     }
     st.plies = ply + 1;
+    if (st.firstDeath < 0 && s.deaths > 0) st.firstDeath = st.plies;
+    if (st.plies % 50 === 0) st.snap[st.plies] = side(s);
   }
+  const end = side(s);
+  st.kingHp = end.kingHp;
+  st.material = end.material;
+  st.pieces = [0, 1].map((o) => s.pieces.filter((p) => p.owner === o && p.type !== 'S').length);
   st.winner = s.phase === 'over' ? s.winner : null;
   st.income /= Math.max(1, incomeSamples);
   st.advance /= Math.max(1, advSamples);
