@@ -9,6 +9,7 @@ import {
   type PlayerId,
   type SpellId,
 } from '../engine';
+import { LogText } from './glossary';
 
 export const SPELL_NOTE =
   'Чары мага колдует сам игрок, без фигуры: они занимают ход и тратят ману своей стихии (ту же, что и магия фигур). Урон чар пробивает броню; по королю одни чары наносят не больше 1 урона.';
@@ -126,9 +127,11 @@ export function SpellPanel({
       {state.spells[foe].length > 0 && (
         <div className="hint" style={{ marginTop: 6 }}>
           Чары соперника:{' '}
-          {state.spells[foe]
-            .map((id) => `${SPELLS[id].name} (${spellCostLabel(SPELLS[id])}, у него ${state.mana[foe][SPELLS[id].element]})`)
-            .join(', ')}
+          <LogText
+            text={state.spells[foe]
+              .map((id) => `${SPELLS[id].name} (${spellCostLabel(SPELLS[id])}, у него ${state.mana[foe][SPELLS[id].element]})`)
+              .join(', ')}
+          />
         </div>
       )}
     </div>

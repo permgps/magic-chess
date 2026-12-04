@@ -284,3 +284,11 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (prefers-reduced-motion: reduce) {
   .fx-ghost, .fx-bolt, .fx-board-flash, .fx-ring, .fx-cast { animation-duration: 1ms; }
 }
+
+/* ---------- v0.10.1: термины в логе ---------- */
+.term { cursor: help; border-bottom: 1px dotted #7b6fa8; color: #3b2f73; }
+.term:hover, .term.on, .term:focus-visible { background: #efeafc; border-bottom-style: solid; outline: none; border-radius: 3px; }
+.term-pop { position: fixed; z-index: 60; width: min(320px, calc(100vw - 16px)); background: #2a2335; color: #fff; font-size: 12.5px; line-height: 1.45; padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
+.term-pop b { font-size: 13.5px; }
+.term-pop .hint { color: #c9c2dc; }
+.log .k-death .term { color: inherit; }

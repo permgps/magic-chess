@@ -23,13 +23,13 @@ import {
   type Action,
   type AiResult,
   type GameState,
-  type Piece,
   type PieceType,
   type Pos,
   type Settings,
   type SpellId,
 } from '../engine';
 import { Board, type CellMarks } from './Board';
+import { LogText } from './glossary';
 import { computeFx, FX_DURATION_MS, type Fx } from './effects';
 import { ManaTable, PieceInfo } from './BattlePanel';
 import { HelpContent, Modal, SettingsForm } from './Modals';
@@ -100,7 +100,8 @@ export function App() {
   const [history, setHistory] = useState<GameState[]>(() => [loadAutosave() ?? createGame({ seed: randomSeed() })]);
   const state = history[history.length - 1];
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [hovered, setHovered] = useState<Piece | null>(null);
+  /** Фигура под мышью. Когда мышь уходит с фигур, карточка показывает выбранную фигуру, а если её нет — последнюю наведённую (чтобы панель справа не прыгала). */
+  const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<SetupTab>('fire');
   const [placeDefId, setPlaceDefId] = useState('fire_king');
@@ -358,6 +359,7 @@ export function App() {
     return state.pieces.filter((p) => p.owner === state.setupPlayer).map((p) => ({ type: 'remove', x: p.x, y: p.y }));
   }
 
+  const hovered = hoveredId !== null ? pieceById(state, hoveredId) ?? null : null;
   const infoPiece = hovered ?? selected;
   const abilityPrompt =
     ability && selected ? ABILITIES[ability.id].prompts[ability.chosen.length] ?? null : null;
@@ -406,7 +408,7 @@ export function App() {
           ❓ <span className="lbl">Правила</span>
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · v0.10</span>
+        <span className="hint">прототип · v0.10.1</span>
       </div>
 
       <div className="layout">
@@ -418,7 +420,7 @@ export function App() {
             onCellClick={onCellClick}
             lastMove={lastAi}
             fx={fx}
-            onHover={(pc) => setHovered(pc)}
+            onHover={(pc) => (pc ? setHoveredId(pc.id) : selected && setHoveredId(null))}
           />
         </div>
         {state.phase !== 'setup' && (
@@ -533,7 +535,7 @@ export function App() {
               {[...state.log].reverse().map((e, i) => (
                 <div key={state.log.length - i} className={`k-${e.kind}`}>
                   {e.turn > 0 && <span className="t">{e.turn}</span>}
-                  {e.text}
+                  <LogText text={e.text} />
                 </div>
               ))}
             </div>
