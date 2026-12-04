@@ -15,6 +15,17 @@ export interface Pos {
   y: number;
 }
 
+/** Чары мага — заклинания самого игрока (см. spells.ts). */
+export type SpellId =
+  | 'fire_rain' | 'doom_fire'
+  | 'living_rain' | 'ice_chains'
+  | 'hurricane' | 'thunderstorm'
+  | 'rockfall' | 'granite'
+  | 'plague' | 'grave_call'
+  | 'fog' | 'mass_mirage'
+  | 'time_stop' | 'rollback'
+  | 'heaven_light' | 'judgement';
+
 export type AbilityId =
   | 'fire_breath' | 'fireball' | 'fire_leap'
   | 'tsunami' | 'wave' | 'heal' | 'pull'
@@ -84,6 +95,8 @@ export interface Settings {
   friendlyFire: boolean;
   /** Нижняя половина узлов — зеркало верхней. */
   mirrorNodes: boolean;
+  /** Сколько чар мага игрок берёт в колоду перед боем (0 — чар нет). */
+  spellDeck: number;
   /** Где лежат узлы стихий и сколько маны они дают. */
   nodeLayout: NodeLayout;
   startMana: number;
@@ -145,6 +158,10 @@ export interface GameState {
   deaths: number;
   /** Фигуры, которые действовали в этом ходу. */
   acted: number[];
+  /** Колоды чар мага: [синий, красный]. */
+  spells: [SpellId[], SpellId[]];
+  /** Игрок, который пропустит свой следующий ход (Остановка времени). */
+  skipTurnOf: PlayerId | null;
 }
 
 export type LogKind =
@@ -164,6 +181,10 @@ export type Action =
   | { type: 'finishSetup' }
   | { type: 'regenerateNodes'; seed: number }
   | { type: 'setSettings'; settings: Partial<Settings> }
+  /** Колода чар для игрока, который сейчас расставляется. */
+  | { type: 'setSpells'; spells: SpellId[] }
+  /** Чары мага текущего игрока — вместо действия фигурой. */
+  | { type: 'spell'; spellId: SpellId; targets: Pos[] }
   | { type: 'move'; pieceId: number; x: number; y: number }
   | { type: 'attack'; pieceId: number; targetId: number }
   | { type: 'ability'; pieceId: number; abilityId: AbilityId; targets: Pos[] }

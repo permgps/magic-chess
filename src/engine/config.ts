@@ -84,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   friendlyFire: true,
   mirrorNodes: true,
   nodeLayout: 'center',
+  spellDeck: 3,
   startMana: 3,
   kingIncome: true,
   vsAi: false,

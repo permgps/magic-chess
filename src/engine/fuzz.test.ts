@@ -5,7 +5,8 @@ import { applyAction, createGame, RuleError, standardArmyActions } from './game'
 import { attackTargets, legalMoves } from './movement';
 import { getDef, PIECE_DEFS } from './pieces';
 import { makeRng } from './rng';
-import type { Action, GameState } from './types';
+import { SPELLS, spellError, spellTargets, suggestSpells } from './spells';
+import type { Action, GameState, Pos } from './types';
 
 /** Все допустимые действия текущего игрока (для способностей — со случайными целями). */
 function randomAction(s: GameState, rng: () => number): Action {
@@ -36,6 +37,14 @@ function randomAction(s: GameState, rng: () => number): Action {
       if (ok) for (let k = 0; k < 6; k++) options.push({ type: 'ability', pieceId: pc.id, abilityId: id, targets });
     }
   }
+  if (!s.bonus) {
+    for (const id of s.spells[s.current]) {
+      if (spellError(s, s.current, id)) continue;
+      const targets: Pos[] = [];
+      for (let i = 0; i < SPELLS[id].steps.length; i++) targets.push(pick(spellTargets(s, s.current, id, targets)));
+      for (let k = 0; k < 6; k++) options.push({ type: 'spell', spellId: id, targets });
+    }
+  }
   options.push({ type: 'skip' });
   return pick(options);
 }
@@ -62,13 +71,14 @@ describe('случайные партии', () => {
     let finished = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const rng = makeRng(seed);
-      let s = createGame({ seed, settings: { startMana: 4, friendlyFire: seed % 2 === 0 } });
+      let s = createGame({ seed, settings: { startMana: seed % 3 === 0 ? 16 : 4, friendlyFire: seed % 2 === 0 } });
       for (const owner of [0, 1] as const) {
         const army = standardArmyActions(owner, (type) => {
           const options = PIECE_DEFS.filter((d) => d.type === type);
           return options[Math.floor(rng() * options.length)].id;
         });
         for (const a of army) s = applyAction(s, a);
+        s = applyAction(s, { type: 'setSpells', spells: suggestSpells(s, owner, rng) });
         s = applyAction(s, { type: 'finishSetup' });
       }
       for (let ply = 0; ply < 300 && s.phase === 'battle'; ply++) {

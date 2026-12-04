@@ -6,6 +6,7 @@ import { abilityError, abilityTargets, ABILITIES } from './abilities';
 import { applyAction } from './game';
 import { attackTargets, legalMoves, pieceById } from './movement';
 import { getDef } from './pieces';
+import { SPELLS, spellError, spellTargets } from './spells';
 import type { Action, GameState, Piece, PlayerId, Pos } from './types';
 
 /** Все допустимые действия текущего игрока (для магии — все сочетания целей). */
@@ -32,6 +33,20 @@ export function legalActions(s: GameState): Action[] {
           return;
         }
         for (const t of abilityTargets(s, pc, id, chosen)) collect([...chosen, t]);
+      };
+      collect([]);
+    }
+  }
+  if (!bonus) {
+    for (const id of s.spells[s.current]) {
+      if (spellError(s, s.current, id)) continue;
+      const steps = SPELLS[id].steps.length;
+      const collect = (chosen: Pos[]) => {
+        if (chosen.length === steps) {
+          out.push({ type: 'spell', spellId: id, targets: chosen });
+          return;
+        }
+        for (const t of spellTargets(s, s.current, id, chosen)) collect([...chosen, t]);
       };
       collect([]);
     }
@@ -170,6 +185,8 @@ function order(s: GameState, actions: Action[]): Action[] {
       }
       case 'ability':
         return 60;
+      case 'spell':
+        return 70;
       case 'move':
         return 10;
       default:

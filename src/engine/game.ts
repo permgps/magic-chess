@@ -1,5 +1,6 @@
 import { BOARD_SIZE, inBounds, neighbors, samePos, SETUP_ROWS, setupRows, squareName } from './board';
 import { abilityError, abilityTargets, ABILITIES } from './abilities';
+import { castSpell, SPELLS, spellError, spellTargets } from './spells';
 import { heal, label, newPiece, other, performAttack, PLAYER_NAME, say, damage } from './combat';
 import { ARMY_QUOTA, ARMY_REQUIRED, DEFAULT_SETTINGS, MATCH_INCOME, TYPE_TEMPLATES } from './config';
 import { ELEMENT_INFO, ELEMENTS, type Element } from './elements';
@@ -75,6 +76,8 @@ export function createGame(opts: { seed?: number; settings?: Partial<Settings> }
     bonus: null,
     deaths: 0,
     acted: [],
+    spells: [[], []],
+    skipTurnOf: null,
   };
 }
 
@@ -243,6 +246,8 @@ export function cloneState(s: GameState): GameState {
     limbo: s.limbo.map((l) => ({ ...l, piece: { ...l.piece } })),
     bonus: s.bonus ? { ...s.bonus } : null,
     acted: s.acted.slice(),
+    // Колоды не меняются на месте (setSpells заменяет массив целиком) — их можно разделять.
+    spells: [s.spells[0], s.spells[1]],
   };
 }
 
@@ -288,7 +293,32 @@ export function applyAction(state: GameState, action: Action): GameState {
         (action.settings.mirrorNodes !== undefined && action.settings.mirrorNodes !== s.settings.mirrorNodes) ||
         (action.settings.nodeLayout !== undefined && action.settings.nodeLayout !== s.settings.nodeLayout);
       s.settings = { ...s.settings, ...action.settings };
+      const deck = s.settings.spellDeck;
+      s.spells = [s.spells[0].slice(0, deck), s.spells[1].slice(0, deck)];
       if (nodesChanged) s.nodes = generateNodes(s.seed, s.settings.mirrorNodes, s.settings.nodeLayout);
+      return s;
+    }
+
+    case 'setSpells': {
+      if (s.phase !== 'setup') throw new RuleError('Чары выбираются до боя');
+      const list = action.spells;
+      if (list.length > s.settings.spellDeck) throw new RuleError(`В колоде не больше ${s.settings.spellDeck} чар`);
+      if (new Set(list).size !== list.length || list.some((id) => !SPELLS[id])) throw new RuleError('Неверная колода чар');
+      s.spells = s.setupPlayer === 0 ? [list.slice(), s.spells[1]] : [s.spells[0], list.slice()];
+      return s;
+    }
+
+    case 'spell': {
+      const err = spellError(s, s.current, action.spellId);
+      if (err) throw new RuleError(err);
+      const sp = SPELLS[action.spellId];
+      if (action.targets.length !== sp.steps.length) throw new RuleError('Не выбраны все цели');
+      for (let i = 0; i < sp.steps.length; i++) {
+        const valid = spellTargets(s, s.current, action.spellId, action.targets.slice(0, i));
+        if (!valid.some((p) => samePos(p, action.targets[i]))) throw new RuleError('Неподходящая цель');
+      }
+      castSpell(s, s.current, action.spellId, action.targets);
+      endTurn(s);
       return s;
     }
 
@@ -465,4 +495,10 @@ function endTurn(s: GameState): void {
   s.current = other(s.current);
   s.turn++;
   startTurn(s);
+  // Остановка времени: игрок получает начало хода (мана, эффекты), но не действует.
+  if (s.phase === 'battle' && s.skipTurnOf === s.current) {
+    s.skipTurnOf = null;
+    say(s, 'skip', `${PLAYER_NAME[s.current]} пропускает ход: время остановлено`);
+    endTurn(s);
+  }
 }

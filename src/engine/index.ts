@@ -7,6 +7,7 @@ export * from './pieces';
 export * from './movement';
 export * from './combat';
 export * from './abilities';
+export * from './spells';
 export * from './game';
 export * from './rng';
 export * from './ai';

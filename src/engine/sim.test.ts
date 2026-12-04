@@ -1,7 +1,7 @@
 /**
  * Симуляция партий «компьютер против компьютера» для проверки баланса.
  * Обычный прогон тестов её пропускает. Запуск:
- *   SIM=1 SIM_LAYOUT=center SIM_GAMES=10 SIM_SEED=1 SIM_DEPTH=3 npx vitest run src/engine/sim.test.ts
+ *   SIM=1 SIM_LAYOUT=center SIM_DECK=3 SIM_GAMES=10 SIM_SEED=1 SIM_DEPTH=3 npx vitest run src/engine/sim.test.ts
  * Каждая партия дописывается строкой JSON в файл SIM_OUT (по умолчанию sim-results.jsonl).
  */
 // @ts-ignore — типы Node в проекте не подключены; симуляция запускается только под vitest
@@ -12,6 +12,7 @@ import { chooseAction } from './ai';
 import { applyAction, arrangeOnNodes, createGame, incomePreview, standardArmyActions } from './game';
 import { PIECE_DEFS } from './pieces';
 import { makeRng } from './rng';
+import { SPELLS, suggestSpells } from './spells';
 import type { GameState, NodeLayout } from './types';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -28,21 +29,27 @@ interface GameStats {
   advance: number; // среднее продвижение фигур от своего заднего ряда (в рядах)
   deaths: number;
   kingMagicDmg: number;
+  charms: number; // чар мага за партию
+  charmCost: number;
+  charmIds: string[];
+  decks: string[][];
 }
 
-function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: number): GameStats {
+function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: number, deck: number): GameStats {
   const rng = makeRng(seed * 7919);
-  let s: GameState = createGame({ seed, settings: { nodeLayout: layout } });
+  let s: GameState = createGame({ seed, settings: { nodeLayout: layout, spellDeck: deck } });
   for (const owner of [0, 1] as const) {
     const army = standardArmyActions(owner, (type) => {
       const options = PIECE_DEFS.filter((d) => d.type === type);
       return options[Math.floor(rng() * options.length)].id;
     });
     for (const a of arrangeOnNodes(s, owner, army)) s = applyAction(s, a);
+    s = applyAction(s, { type: 'setSpells', spells: suggestSpells(s, owner, rng) });
     s = applyAction(s, { type: 'finishSetup' });
   }
   const st: GameStats = {
     seed, winner: null, plies: 0, income: 0, spells: 0, spellCost: 0, attacks: 0, advance: 0, deaths: 0, kingMagicDmg: 0,
+    charms: 0, charmCost: 0, charmIds: [], decks: [],
   };
   let incomeSamples = 0;
   let advSamples = 0;
@@ -63,11 +70,15 @@ function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: num
     if (action.type === 'ability') {
       st.spells++;
       st.spellCost += ABILITIES[action.abilityId].cost;
+    } else if (action.type === 'spell') {
+      st.charms++;
+      st.charmCost += SPELLS[action.spellId].cost;
+      st.charmIds.push(action.spellId);
     } else if (action.type === 'attack') st.attacks++;
     const enemyKing = s.pieces.find((p) => p.type === 'K' && p.owner !== s.current);
     const kingHp = enemyKing?.hp ?? 0;
     s = applyAction(s, action);
-    if (action.type === 'ability' && enemyKing) {
+    if ((action.type === 'ability' || action.type === 'spell') && enemyKing) {
       const after = s.pieces.find((p) => p.id === enemyKing.id)?.hp ?? 0;
       st.kingMagicDmg += Math.max(0, kingHp - after);
     }
@@ -77,6 +88,7 @@ function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: num
   st.income /= Math.max(1, incomeSamples);
   st.advance /= Math.max(1, advSamples);
   st.deaths = s.deaths;
+  st.decks = [s.spells[0], s.spells[1]];
   return st;
 }
 
@@ -87,9 +99,10 @@ describe.skipIf(!env.SIM)('симуляция', () => {
     const first = Number(env.SIM_SEED ?? 1);
     const depth = Number(env.SIM_DEPTH ?? 3);
     const maxPlies = Number(env.SIM_PLIES ?? 200);
+    const deck = Number(env.SIM_DECK ?? 3);
     for (let i = 0; i < games; i++) {
-      const r = playGame(first + i, layout, depth, maxPlies);
-      appendFileSync(env.SIM_OUT ?? 'sim-results.jsonl', JSON.stringify({ layout, depth, ...r }) + '\n');
+      const r = playGame(first + i, layout, depth, maxPlies, deck);
+      appendFileSync(env.SIM_OUT ?? 'sim-results.jsonl', JSON.stringify({ layout, depth, deck, ...r }) + '\n');
     }
   }, 3_600_000);
 });

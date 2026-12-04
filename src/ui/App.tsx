@@ -15,7 +15,10 @@ import {
   PLAYER_NAME,
   RuleError,
   samePos,
+  SPELLS,
+  spellTargets,
   standardArmyActions,
+  suggestSpells,
   type AbilityId,
   type Action,
   type AiResult,
@@ -24,6 +27,7 @@ import {
   type PieceType,
   type Pos,
   type Settings,
+  type SpellId,
 } from '../engine';
 import { Board, type CellMarks } from './Board';
 import { ManaTable, PieceInfo } from './BattlePanel';
@@ -31,6 +35,7 @@ import { HelpContent, Modal, SettingsForm } from './Modals';
 import type { AiRequest, AiResponse } from './aiWorker';
 import { downloadText, loadAutosave, logAsText, parseSave, saveAutosave, serializeState } from './storage';
 import { SetupPanel, type SetupTab } from './SetupPanel';
+import { SpellPanel, SpellPicker } from './SpellViews';
 import './styles.css';
 
 const NO_MARKS: CellMarks = { moves: [], targets: [], ability: [], chosen: [] };
@@ -56,6 +61,8 @@ function actionCells(st: GameState, a: Action): Pos[] {
       return [...from(a.pieceId), ...from(a.targetId)];
     case 'ability':
       return [...from(a.pieceId), ...a.targets];
+    case 'spell':
+      return a.targets;
     default:
       return [];
   }
@@ -64,6 +71,20 @@ function actionCells(st: GameState, a: Action): Pos[] {
 function pickRandom(type: PieceType): string {
   const options = PIECE_DEFS.filter((d) => d.type === type);
   return options[Math.floor(Math.random() * options.length)].id;
+}
+
+/**
+ * Действия «поставить армию»: убрать свои фигуры, расставить новые и, если колода чар пуста
+ * (или always), подобрать чары под получившуюся армию.
+ */
+function armyActions(base: GameState, army: Action[], always: boolean): Action[] {
+  const owner = base.setupPlayer;
+  const clear: Action[] = base.pieces.filter((p) => p.owner === owner).map((p) => ({ type: 'remove', x: p.x, y: p.y }));
+  const actions = [...clear, ...arrangeOnNodes(base, owner, army)];
+  if (!always && base.spells[owner].length > 0) return actions;
+  let after = base;
+  for (const a of actions) after = applyAction(after, a);
+  return [...actions, { type: 'setSpells', spells: suggestSpells(after, owner) }];
 }
 
 const AI_TIME_MS = 3000;
@@ -83,6 +104,7 @@ export function App() {
   const [tab, setTab] = useState<SetupTab>('fire');
   const [placeDefId, setPlaceDefId] = useState('fire_king');
   const [ability, setAbility] = useState<AbilityMode | null>(null);
+  const [spell, setSpell] = useState<{ id: SpellId; chosen: Pos[] } | null>(null);
   const [modal, setModal] = useState<'settings' | 'help' | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [thinking, setThinking] = useState(false);
@@ -117,12 +139,8 @@ export function App() {
     const base = state;
     if (base.phase === 'setup') {
       const t = setTimeout(() => {
-        const owner = base.setupPlayer;
-        const clear: Action[] = base.pieces
-          .filter((p) => p.owner === owner)
-          .map((p) => ({ type: 'remove', x: p.x, y: p.y }));
-        const army = arrangeOnNodes(base, owner, standardArmyActions(owner, pickRandom));
-        applyAi(base, [...clear, ...army, { type: 'finishSetup' }], []);
+        const army = armyActions(base, standardArmyActions(base.setupPlayer, pickRandom), true);
+        applyAi(base, [...army, { type: 'finishSetup' }], []);
       }, 300);
       return () => clearTimeout(t);
     }
@@ -184,6 +202,7 @@ export function App() {
   function resetUi() {
     setSelectedId(null);
     setAbility(null);
+    setSpell(null);
     setError(null);
   }
 
@@ -216,6 +235,9 @@ export function App() {
   const canCommand = !!selected && state.phase === 'battle' && selected.owner === state.current && !aiTurn;
 
   const marks = useMemo<CellMarks>(() => {
+    if (spell && state.phase === 'battle') {
+      return { ...NO_MARKS, ability: spellTargets(state, state.current, spell.id, spell.chosen), chosen: spell.chosen };
+    }
     if (!selected || !canCommand) return NO_MARKS;
     if (ability) {
       return { ...NO_MARKS, ability: abilityTargets(state, selected, ability.id, ability.chosen), chosen: ability.chosen };
@@ -226,7 +248,7 @@ export function App() {
       moves: allow === 'attack' ? [] : legalMoves(state, selected),
       targets: allow === 'move' ? [] : attackTargets(state, selected),
     };
-  }, [state, selected, canCommand, ability]);
+  }, [state, selected, canCommand, ability, spell]);
 
   function startAbility(id: AbilityId) {
     if (!selected) return;
@@ -236,6 +258,22 @@ export function App() {
     }
     setAbility({ id, chosen: [] });
     setError(null);
+  }
+
+  function startSpell(id: SpellId) {
+    setSelectedId(null);
+    setAbility(null);
+    setError(null);
+    if (SPELLS[id].steps.length === 0) {
+      if (dispatch({ type: 'spell', spellId: id, targets: [] })) resetUi();
+      return;
+    }
+    setSpell({ id, chosen: [] });
+  }
+
+  function toggleSpell(id: SpellId) {
+    const deck = state.spells[state.setupPlayer];
+    dispatch({ type: 'setSpells', spells: deck.includes(id) ? deck.filter((x) => x !== id) : [...deck, id] });
   }
 
   function onCellClick(p: Pos) {
@@ -250,6 +288,20 @@ export function App() {
       return;
     }
     if (state.phase !== 'battle') return;
+
+    if (spell) {
+      if (!marks.ability.some((m) => samePos(m, p))) {
+        setError('Выберите подсвеченную клетку или нажмите «Отмена»');
+        return;
+      }
+      const chosen = [...spell.chosen, p];
+      if (chosen.length === SPELLS[spell.id].steps.length) {
+        if (dispatch({ type: 'spell', spellId: spell.id, targets: chosen })) resetUi();
+      } else {
+        setSpell({ ...spell, chosen });
+      }
+      return;
+    }
 
     if (ability && selected) {
       if (!marks.ability.some((m) => samePos(m, p))) {
@@ -342,7 +394,7 @@ export function App() {
           ❓ <span className="lbl">Правила</span>
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · v0.8</span>
+        <span className="hint">прототип · v0.9</span>
       </div>
 
       <div className="layout">
@@ -377,16 +429,19 @@ export function App() {
               }}
               placeDefId={placeDefId}
               onPick={setPlaceDefId}
-              onRandomArmy={() =>
-                dispatch(...clearOwn(), ...arrangeOnNodes(state, state.setupPlayer, standardArmyActions(state.setupPlayer, pickRandom)))
-              }
-              onElementArmy={() =>
-                dispatch(...clearOwn(), ...arrangeOnNodes(state, state.setupPlayer, standardArmyActions(state.setupPlayer, pickFromTab)))
-              }
+              onRandomArmy={() => dispatch(...armyActions(state, standardArmyActions(state.setupPlayer, pickRandom), false))}
+              onElementArmy={() => dispatch(...armyActions(state, standardArmyActions(state.setupPlayer, pickFromTab), false))}
               onClear={() => dispatch(...clearOwn())}
               onNewBoard={() => dispatch({ type: 'regenerateNodes', seed: randomSeed() })}
               onFinish={() => dispatch({ type: 'finishSetup' })}
               onSettings={() => setModal('settings')}
+            />
+          )}
+          {state.phase === 'setup' && !aiTurn && (
+            <SpellPicker
+              state={state}
+              onToggle={toggleSpell}
+              onRandom={() => dispatch({ type: 'setSpells', spells: suggestSpells(state, state.setupPlayer) })}
             />
           )}
 
@@ -421,6 +476,16 @@ export function App() {
                 onCancelAbility={() => setAbility(null)}
                 onDebugHp={(delta) => infoPiece && dispatch({ type: 'debugHp', pieceId: infoPiece.id, delta })}
               />
+              {state.phase === 'battle' && (
+                <SpellPanel
+                  state={state}
+                  canCast={!aiTurn}
+                  active={spell?.id ?? null}
+                  prompt={spell ? SPELLS[spell.id].prompts[spell.chosen.length] ?? null : null}
+                  onCast={startSpell}
+                  onCancel={() => setSpell(null)}
+                />
+              )}
               {state.phase === 'battle' && (
                 <div className="row">
                   <button className="btn" disabled={aiTurn} onClick={() => dispatch({ type: 'skip' }) && resetUi()}>

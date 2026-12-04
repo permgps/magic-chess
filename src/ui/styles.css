@@ -248,3 +248,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (max-width: 1500px) { .topbar .lbl2 { display: none; } }
 .mana-area { width: calc(var(--cell) * 8 + 20px); }
 @media (max-width: 980px) { .mana-area { width: auto; } }
+/* Чары мага */
+.spell-btn { border-color: #e2b96a; background: #fff7e6; }
+.spell-btn.on { background: #ffe7b3; border-color: #c98a12; }
+.palette.spells { max-height: 300px; }

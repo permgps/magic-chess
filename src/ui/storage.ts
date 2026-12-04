@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, ELEMENT_INFO, getDef, hasDef, PLAYER_NAME, squareName, type GameState } from '../engine';
+import { DEFAULT_SETTINGS, ELEMENT_INFO, getDef, hasDef, PLAYER_NAME, SPELLS, squareName, type GameState } from '../engine';
 
 const AUTOSAVE_KEY = 'magic-chess-autosave';
 const FORMAT = 'magic-chess';
@@ -30,6 +30,9 @@ export function parseSave(text: string): GameState {
   s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
   if (old) s.settings.startMana = DEFAULT_SETTINGS.startMana;
   if (noLayout) s.settings.nodeLayout = 'all';
+  // Сохранения до v0.9: чар мага не было.
+  if (!Array.isArray(s.spells)) s.spells = [[], []];
+  if (s.skipTurnOf === undefined) s.skipTurnOf = null;
   for (const pc of s.pieces) if (!hasDef(pc.defId)) throw new Error(`Неизвестная фигура в сохранении: ${pc.defId}`);
   return s;
 }
@@ -73,6 +76,11 @@ export function logAsText(state: GameState): string {
   lines.push('');
   lines.push('Узлы (ряд 8 сверху):');
   state.nodes.forEach((row, y) => lines.push(`${8 - y}: ${row.map((e) => (e ? ELEMENT_INFO[e].name.slice(0, 3) : '---')).join(' ')}`));
+  lines.push('');
+  for (const p of [0, 1] as const) {
+    const deck = state.spells[p].map((id) => SPELLS[id].name).join(', ') || 'нет';
+    lines.push(`Чары мага (${PLAYER_NAME[p].toLowerCase()}): ${deck}`);
+  }
   lines.push('');
   lines.push('Фигуры сейчас:');
   for (const pc of state.pieces) {
