@@ -30,6 +30,7 @@ import {
   type SpellId,
 } from '../engine';
 import { Board, type CellMarks } from './Board';
+import { computeFx, FX_DURATION_MS, type Fx } from './effects';
 import { ManaTable, PieceInfo } from './BattlePanel';
 import { HelpContent, Modal, SettingsForm } from './Modals';
 import type { AiRequest, AiResponse } from './aiWorker';
@@ -110,26 +111,36 @@ export function App() {
   const [thinking, setThinking] = useState(false);
   const [aiInfo, setAiInfo] = useState<AiResult | null>(null);
   const [lastAi, setLastAi] = useState<Pos[]>([]);
+  const [fx, setFx] = useState<Fx | null>(null);
+  const fxSeq = useRef(0);
   const worker = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const aiTurn = aiControls(state);
 
   useEffect(() => saveAutosave(state), [state]);
+  useEffect(() => {
+    if (!fx) return;
+    const t = setTimeout(() => setFx(null), FX_DURATION_MS);
+    return () => clearTimeout(t);
+  }, [fx]);
+
+  /** Запустить короткую анимацию одного действия боя. */
+  function animate(before: GameState, after: GameState, actions: Action[]) {
+    if (actions.length === 1) setFx(computeFx(before, after, actions[0], ++fxSeq.current));
+  }
 
   /** Применить действия компьютера, если за это время позиция не изменилась (не было «Отменить»). */
   function applyAi(base: GameState, actions: Action[], cells: Pos[]) {
-    setHistory((h) => {
-      if (h[h.length - 1] !== base) return h;
-      let next = base;
-      try {
-        for (const a of actions) next = applyAction(next, a);
-      } catch (e) {
-        console.error('Компьютер предложил недопустимое действие', e);
-        return h;
-      }
-      return [...h, next];
-    });
+    let next = base;
+    try {
+      for (const a of actions) next = applyAction(next, a);
+    } catch (e) {
+      console.error('Компьютер предложил недопустимое действие', e);
+      return;
+    }
+    setHistory((h) => (h[h.length - 1] !== base ? h : [...h, next]));
     setLastAi(cells);
+    animate(base, next, actions);
   }
 
   // Ход компьютера.
@@ -196,6 +207,7 @@ export function App() {
     }
     setHistory((h) => [...h, next]);
     setError(null);
+    animate(state, next, actions);
     return true;
   }
 
@@ -394,7 +406,7 @@ export function App() {
           ❓ <span className="lbl">Правила</span>
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · v0.9.2</span>
+        <span className="hint">прототип · v0.10</span>
       </div>
 
       <div className="layout">
@@ -405,6 +417,7 @@ export function App() {
             marks={marks}
             onCellClick={onCellClick}
             lastMove={lastAi}
+            fx={fx}
             onHover={(pc) => setHovered(pc)}
           />
         </div>

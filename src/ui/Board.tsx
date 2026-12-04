@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react';
 import { BOARD_SIZE, ELEMENT_INFO, nodeIncome, setupRows, type GameState, type Piece, type Pos } from '../engine';
+import { boltStyle, pieceFxStyle, type Fx } from './effects';
 import { PieceView } from './PieceView';
 
 export interface CellMarks {
@@ -16,12 +18,17 @@ interface Props {
   onHover: (piece: Piece | null, cell: Pos | null) => void;
   /** Клетки последнего хода компьютера. */
   lastMove?: Pos[];
+  /** Эффекты последнего действия. */
+  fx?: Fx | null;
 }
 
 const has = (list: Pos[], x: number, y: number) => list.some((p) => p.x === x && p.y === y);
 
-export function Board({ state, selectedId, marks, onCellClick, onHover, lastMove = [] }: Props) {
+export function Board({ state, selectedId, marks, onCellClick, onHover, lastMove = [], fx: fxIn = null }: Props) {
+  const fx = fxIn && fxIn.after === state ? fxIn : null;
   const zone = state.phase === 'setup' ? setupRows(state.setupPlayer) : [];
+  const pieceStyle = (id: number) => (fx ? pieceFxStyle(fx, id) ?? undefined : undefined);
+  const pieceKey = (id: number) => (pieceStyle(id) ? `${id}-${fx!.seq}` : `${id}`);
   const cells = [];
   for (let y = 0; y < BOARD_SIZE; y++) {
     for (let x = 0; x < BOARD_SIZE; x++) {
@@ -52,7 +59,25 @@ export function Board({ state, selectedId, marks, onCellClick, onHover, lastMove
               {income > 1 && <sup>×{income}</sup>}
             </span>
           )}
-          {pc && <PieceView piece={pc} state={state} />}
+          {pc && <PieceView key={pieceKey(pc.id)} piece={pc} state={state} style={pieceStyle(pc.id)} />}
+          {fx?.ghosts
+            .filter((g) => g.x === x && g.y === y)
+            .map((g) => (
+              <div key={`g${fx.seq}-${g.id}`} className="fx-ghost">
+                <PieceView piece={g} state={fx.before} />
+              </div>
+            ))}
+          {fx?.overlays.map((o, i) =>
+            o.x === x && o.y === y ? (
+              <span
+                key={`o${fx.seq}-${i}`}
+                className={`fx-${o.kind}`}
+                style={o.color ? ({ '--c': o.color } as CSSProperties) : undefined}
+              >
+                {o.text}
+              </span>
+            ) : null,
+          )}
           {has(marks.moves, x, y) && <span className="dot" />}
         </div>,
       );
@@ -65,7 +90,13 @@ export function Board({ state, selectedId, marks, onCellClick, onHover, lastMove
           <div key={i}>{BOARD_SIZE - i}</div>
         ))}
       </div>
-      <div className="board">{cells}</div>
+      <div className="board" style={fx ? ({ '--delay': `${fx.delay}ms` } as CSSProperties) : undefined}>
+        {cells}
+        {fx?.bolt && <span key={`b${fx.seq}`} className="fx-bolt" style={boltStyle(fx.bolt)} />}
+        {fx?.boardFlash && (
+          <span key={`f${fx.seq}`} className="fx-board-flash" style={{ background: fx.boardFlash }} />
+        )}
+      </div>
       <div className="files">
         {'abcdefgh'.split('').map((f) => (
           <div key={f}>{f}</div>

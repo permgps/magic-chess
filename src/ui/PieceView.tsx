@@ -1,12 +1,13 @@
+import type { CSSProperties } from 'react';
 import { abilityError, atkParts, effectiveAtk, ELEMENT_INFO, getDef, onOwnNode, type GameState, type Piece } from '../engine';
 import { GLYPH, statuses } from './format';
 import { ShieldIcon, SwordIcon } from './icons';
 import { PieceArt, TypeGlyph } from './PieceArt';
 
-export function PieceView({ piece, state }: { piece: Piece; state: GameState }) {
+export function PieceView({ piece, state, style }: { piece: Piece; state: GameState; style?: CSSProperties }) {
   if (piece.type === 'S') {
     return (
-      <div className="piece stone" title="Камень">
+      <div className="piece stone" title="Камень" style={style}>
         {GLYPH.S}
         <span className="hp">
           <ShieldIcon />
@@ -26,6 +27,7 @@ export function PieceView({ piece, state }: { piece: Piece; state: GameState }) 
   return (
     <div
       className={`piece p${piece.owner} ${match ? 'match' : ''}`}
+      style={style}
       title={match ? 'На узле своей стихии: +1 Атк и +1 мана каждый ход' : undefined}
     >
       <PieceArt defId={piece.defId} />
