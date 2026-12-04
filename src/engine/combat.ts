@@ -117,12 +117,21 @@ export function damage(
     return result;
   }
   const magic = pierce || kind === 'ability';
-  const dealt = Math.max(0, amount - (magic ? 0 : effectiveArmor(s, target)));
-  result.dealt = dealt;
+  let dealt = Math.max(0, amount - (magic ? 0 : effectiveArmor(s, target)));
   if (dealt <= 0) {
     say(s, 'damage', `${label(target)}: броня поглотила урон`);
     return result;
   }
+  const room = kingMagicRoom(s, target);
+  if (room < dealt) {
+    dealt = room;
+    if (dealt <= 0) {
+      say(s, 'damage', `${label(target)}: магия не может ранить короля сильнее`);
+      return result;
+    }
+  }
+  noteKingMagic(target, dealt);
+  result.dealt = dealt;
   target.hp -= dealt;
   say(s, 'damage', `${label(target)}: −${dealt} HP (осталось ${Math.max(0, target.hp)})`);
 
@@ -298,6 +307,34 @@ export function performAttack(s: GameState, attacker: Piece, target: Piece, bonu
   }
 }
 
+/**
+ * Ограничение урона по королю за одно применение магии фигуры (settings.kingMagicCap).
+ * Пока идёт применение, здесь копится урон, уже нанесённый каждому королю.
+ */
+let castKingDmg: Map<number, number> | null = null;
+
+/** Выполнить применение магии фигуры с учётом ограничения урона по королю. */
+export function withKingMagicCap<T>(fn: () => T): T {
+  const prev = castKingDmg;
+  castKingDmg = new Map();
+  try {
+    return fn();
+  } finally {
+    castKingDmg = prev;
+  }
+}
+
+/** Сколько урона ещё можно нанести королю в текущем применении магии (Infinity — без ограничения). */
+function kingMagicRoom(s: GameState, target: Piece): number {
+  const cap = s.settings.kingMagicCap;
+  if (!castKingDmg || target.type !== 'K' || !cap) return Infinity;
+  return Math.max(0, cap - (castKingDmg.get(target.id) ?? 0));
+}
+
+function noteKingMagic(target: Piece, dealt: number): void {
+  if (castKingDmg && target.type === 'K') castKingDmg.set(target.id, (castKingDmg.get(target.id) ?? 0) + dealt);
+}
+
 export function addPending(
   s: GameState,
   target: Piece,
@@ -307,6 +344,15 @@ export function addPending(
   what: string,
   magic = false,
 ): void {
+  const room = kingMagicRoom(s, target);
+  if (room < amount) {
+    amount = room;
+    if (amount <= 0) {
+      say(s, 'damage', `${label(target)}: магия не может ранить короля сильнее`);
+      return;
+    }
+  }
+  noteKingMagic(target, amount);
   s.pending.push({ targetId: target.id, amount, onTurnOf, sourceId, label: what, magic });
   say(s, 'effect', `${label(target)}: ${what} — ещё ${amount} урона позже`);
 }

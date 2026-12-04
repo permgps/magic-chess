@@ -274,3 +274,23 @@ describe('Свет', () => {
     expect(at(s, 'e2').type).toBe('K');
   });
 });
+
+describe('магия фигур по королю', () => {
+  it('одно применение наносит королю не больше kingMagicCap (2) урона', () => {
+    const s0 = b([['air_queen', 0, 'a1'], ['K', 1, 'd4'], ['K', 0, 'h1']]);
+    const hp = at(s0, 'd4').hp;
+    expect(at(cast(s0, 'a1', 'lightning', 'd4'), 'd4').hp).toBe(hp - 2);
+  });
+
+  it('ограничение не мешает бить остальных на линии', () => {
+    const s0 = b([['light_queen', 0, 'a1'], ['R', 1, 'a3'], ['K', 1, 'a5'], ['K', 0, 'h1']]);
+    const s = cast(s0, 'a1', 'holy_ray', 'a2');
+    expect(at(s, 'a3').hp).toBe(at(s0, 'a3').hp - 4);
+    expect(at(s, 'a5').hp).toBe(at(s0, 'a5').hp - 2);
+  });
+
+  it('kingMagicCap = 0 — без ограничения', () => {
+    const s0 = b([['air_queen', 0, 'a1'], ['K', 1, 'd4'], ['K', 0, 'h1']], { settings: { kingMagicCap: 0 } });
+    expect(at(cast(s0, 'a1', 'lightning', 'd4'), 'd4').hp).toBe(at(s0, 'd4').hp - 5);
+  });
+});

@@ -1,7 +1,7 @@
 import { BOARD_SIZE, inBounds, neighbors, samePos, SETUP_ROWS, setupRows, squareName } from './board';
 import { abilityError, abilityTargets, ABILITIES } from './abilities';
 import { castSpell, SPELLS, spellError, spellTargets } from './spells';
-import { heal, label, newPiece, other, performAttack, PLAYER_NAME, say, damage } from './combat';
+import { heal, label, newPiece, other, performAttack, PLAYER_NAME, say, damage, withKingMagicCap } from './combat';
 import { ARMY_QUOTA, ARMY_REQUIRED, DEFAULT_SETTINGS, MATCH_INCOME, TYPE_TEMPLATES } from './config';
 import { ELEMENT_INFO, ELEMENTS, type Element } from './elements';
 import { attackTargets, isStone, legalMoves, onOwnNode, pieceAt, pieceById } from './movement';
@@ -344,6 +344,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       const to = { x: action.x, y: action.y };
       if (!legalMoves(s, pc).some((p) => samePos(p, to))) throw new RuleError('Так ходить нельзя');
       const before = label(pc);
+      pc.from = { x: pc.x, y: pc.y };
       pc.x = to.x;
       pc.y = to.y;
       pc.lastMovedTurn = s.turn;
@@ -378,7 +379,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       s.acted.push(pc.id);
       const cost = a.cost > 0 && pc.element ? ` (−${a.cost}${ELEMENT_INFO[pc.element].icon})` : '';
       say(s, 'ability', `${label(pc)}: ${a.name}${cost}`);
-      a.apply(s, pc, action.targets);
+      withKingMagicCap(() => a.apply(s, pc, action.targets));
       if (!s.bonus) endTurn(s);
       return s;
     }

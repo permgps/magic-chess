@@ -73,6 +73,8 @@ export interface Piece {
   /** Ходов подряд без действия (Страж часов). */
   idle: number;
   lastMovedTurn: number;
+  /** Клетка, с которой фигура пришла последним перемещением (компьютер не гоняет фигуры туда-обратно). */
+  from?: Pos;
   /** HP в начале последнего хода соперника (для Перемотки). */
   hpSnapshot: number;
 }
@@ -99,6 +101,8 @@ export interface Settings {
   mirrorNodes: boolean;
   /** Сколько чар мага игрок берёт в колоду перед боем (0 — чар нет). */
   spellDeck: number;
+  /** Сколько урона королю может нанести одно применение магии фигуры (0 — без ограничения). */
+  kingMagicCap: number;
   /** Где лежат узлы стихий и сколько маны они дают. */
   nodeLayout: NodeLayout;
   startMana: number;

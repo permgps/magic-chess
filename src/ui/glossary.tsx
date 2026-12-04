@@ -81,7 +81,9 @@ function AbilityCard({ id }: { id: AbilityId }) {
       </b>
       <div className="hint">Магия фигуры: {owners.map((d) => d.name).join(', ')}</div>
       <div>{a.text}</div>
-      <div className="hint">{MAGIC_NOTE}</div>
+      <div className="hint">
+        {MAGIC_NOTE} По королю одно применение наносит не больше 2 урона (по умолчанию, меняется в настройках).
+      </div>
     </>
   );
 }

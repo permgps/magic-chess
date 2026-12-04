@@ -16,6 +16,11 @@ import {
 export const MAGIC_NOTE =
   'Магия пробивает броню, не вызывает ответного удара и отражения, работает при ослеплении и не подчиняется Паладину.';
 
+/** Ограничение урона магии фигур по королю (настройка kingMagicCap). */
+export function kingCapNote(cap: number): string {
+  return cap > 0 ? `По королю одно применение магии наносит не больше ${cap} урона.` : 'Урон магии по королю не ограничен.';
+}
+
 export const GLYPH: Record<PieceType, string> = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟', S: '▩' };
 
 export function moveText(rule: MoveRule): string {

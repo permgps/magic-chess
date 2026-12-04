@@ -1,7 +1,7 @@
 /**
  * Симуляция партий «компьютер против компьютера» для проверки баланса.
  * Обычный прогон тестов её пропускает. Запуск:
- *   SIM=1 SIM_LAYOUT=center SIM_DECK=3 SIM_GAMES=10 SIM_SEED=1 SIM_DEPTH=3 npx vitest run src/engine/sim.test.ts
+ *   SIM=1 SIM_LAYOUT=center SIM_DECK=3 SIM_KCAP=2 SIM_GAMES=10 SIM_SEED=1 SIM_DEPTH=3 npx vitest run src/engine/sim.test.ts
  * Каждая партия дописывается строкой JSON в файл SIM_OUT (по умолчанию sim-results.jsonl).
  */
 // @ts-ignore — типы Node в проекте не подключены; симуляция запускается только под vitest
@@ -41,9 +41,9 @@ interface GameStats {
   firstDeath: number; // полуход первой гибели
 }
 
-function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: number, deck: number): GameStats {
+function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: number, deck: number, kingMagicCap: number): GameStats {
   const rng = makeRng(seed * 7919);
-  let s: GameState = createGame({ seed, settings: { nodeLayout: layout, spellDeck: deck } });
+  let s: GameState = createGame({ seed, settings: { nodeLayout: layout, spellDeck: deck, kingMagicCap } });
   for (const owner of [0, 1] as const) {
     const army = standardArmyActions(owner, (type) => {
       const options = PIECE_DEFS.filter((d) => d.type === type);
@@ -117,9 +117,10 @@ describe.skipIf(!env.SIM)('симуляция', () => {
     const depth = Number(env.SIM_DEPTH ?? 3);
     const maxPlies = Number(env.SIM_PLIES ?? 200);
     const deck = Number(env.SIM_DECK ?? 3);
+    const kcap = Number(env.SIM_KCAP ?? 2);
     for (let i = 0; i < games; i++) {
-      const r = playGame(first + i, layout, depth, maxPlies, deck);
-      appendFileSync(env.SIM_OUT ?? 'sim-results.jsonl', JSON.stringify({ layout, depth, deck, ...r }) + '\n');
+      const r = playGame(first + i, layout, depth, maxPlies, deck, kcap);
+      appendFileSync(env.SIM_OUT ?? 'sim-results.jsonl', JSON.stringify({ layout, depth, deck, kcap, ...r }) + '\n');
     }
   }, 3_600_000);
 });

@@ -137,13 +137,44 @@ export function evaluate(s: GameState, me: PlayerId): number {
   }
   let score = 0;
   const threatW = s.current === me ? 0.35 : 0.2;
+  const material = [0, 0];
+  const press = [0, 0]; // натиск: насколько фигуры стороны близки к вражескому королю
+  const units = [0, 0];
   for (const pc of s.pieces) {
-    const sign = pc.owner === me ? 1 : -1;
-    score += sign * pieceValue(s, pc, defValue(pc.defId));
-    if (pc.type === 'S' || pc.type === 'K') continue;
-    // Натиск: ближе к вражескому королю — лучше.
+    if (pc.type === 'S') {
+      score += (pc.owner === me ? 1 : -1) * TYPE_VALUE.S;
+      continue;
+    }
+    material[pc.owner] += pieceValue(s, pc, defValue(pc.defId));
+    if (pc.type === 'K') continue;
+    units[pc.owner]++;
     const enemyKing = kings[pc.owner === 0 ? 1 : 0];
-    if (enemyKing) score += sign * (7 - Math.max(Math.abs(pc.x - enemyKing.x), Math.abs(pc.y - enemyKing.y))) * 0.4;
+    if (enemyKing) press[pc.owner] += 7 - Math.max(Math.abs(pc.x - enemyKing.x), Math.abs(pc.y - enemyKing.y));
+  }
+  const opp: PlayerId = me === 0 ? 1 : 0;
+  score += material[me] - material[opp];
+  // Добивание: у кого заметный перевес, тот сильнее давит на короля, ведёт к нему и своего короля
+  // и прижимает вражеского к краю; отстающий в той же мере защищается. Чем меньше фигур на поле, тем сильнее.
+  const lead = material[me] - material[opp];
+  const strong: PlayerId = lead >= 0 ? me : opp;
+  const weak: PlayerId = strong === me ? opp : me;
+  const fewPieces = 1 - Math.min(1, (units[0] + units[1]) / 16);
+  const mop = Math.min(1, Math.max(0, Math.abs(lead) - 4) / 12) * (0.5 + fewPieces);
+  score += (press[me] - press[opp]) * 0.4;
+  const wk = kings[weak];
+  const sk = kings[strong];
+  if (mop > 0 && wk) {
+    const edge = Math.max(Math.abs(wk.x - 3.5), Math.abs(wk.y - 3.5)); // 0,5 в центре … 3,5 на краю
+    let freedom = 0;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = wk.x + dx;
+        const y = wk.y + dy;
+        if ((dx || dy) && x >= 0 && x < 8 && y >= 0 && y < 8 && !grid[y * 8 + x]) freedom++;
+      }
+    let bonus = edge * 0.6 - freedom * 0.3;
+    if (sk) bonus += (7 - Math.max(Math.abs(sk.x - wk.x), Math.abs(sk.y - wk.y))) * 0.5 * fewPieces; // король — только в эндшпиле
+    score += (strong === me ? 1 : -1) * bonus * mop;
   }
   // Вражеские фигуры под ударом у того, кто сейчас ходит.
   for (const pc of s.pieces) {
@@ -222,6 +253,17 @@ function search(s: GameState, depth: number, alpha: number, beta: number, ctx: C
   return best;
 }
 
+/**
+ * Штраф за «челнок»: фигура возвращается на клетку, с которой только что ушла.
+ * Без него в равной для перебора позиции компьютер бесконечно гоняет фигуру туда-обратно.
+ */
+function shuffle(s: GameState, a: Action): number {
+  if (a.type !== 'move') return 0;
+  const pc = pieceById(s, a.pieceId);
+  if (!pc?.from || pc.from.x !== a.x || pc.from.y !== a.y || s.turn - pc.lastMovedTurn > 4) return 0;
+  return 0.8;
+}
+
 export interface AiResult {
   action: Action;
   /** Глубина, на которую перебор успел пройти полностью. */
@@ -259,7 +301,7 @@ export function chooseAction(
           continue;
         }
         // Окно чуть ниже лучшего: равные лучшему получают точную оценку, худшие отсекаются.
-        const v = search(child, depth - 1, best - 0.01, Infinity, ctx);
+        const v = search(child, depth - 1, best - 0.01, Infinity, ctx) - shuffle(root, a);
         scored.push({ a, v });
         if (v > best) best = v;
       }

@@ -67,3 +67,16 @@ describe('компьютер', () => {
     expect(wins).toBeGreaterThanOrEqual(3);
   }, 60_000);
 });
+
+describe('компьютер в эндшпиле', () => {
+  const dist = (s: GameState) => {
+    const [a, b] = [0, 1].map((o) => s.pieces.find((p) => p.type === 'K' && p.owner === o)!);
+    return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  };
+  it('с перевесом ведёт своего короля к вражескому', () => {
+    let s = battle([['K', 0, 'a1'], ['K', 1, 'h8', 1]]);
+    const d0 = dist(s);
+    s = applyAction(s, chooseAction(s, { depth: 3, timeMs: 2000, random: makeRng(1) }).action);
+    expect(dist(s)).toBeLessThan(d0);
+  });
+});

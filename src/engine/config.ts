@@ -89,6 +89,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mirrorNodes: true,
   nodeLayout: 'center',
   spellDeck: 3,
+  kingMagicCap: 2,
   startMana: 3,
   kingIncome: true,
   vsAi: false,

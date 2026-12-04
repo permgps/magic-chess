@@ -408,7 +408,7 @@ export function App() {
           ❓ <span className="lbl">Правила</span>
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · v0.10.1</span>
+        <span className="hint">прототип · v0.11</span>
       </div>
 
       <div className="layout">
