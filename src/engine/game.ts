@@ -277,6 +277,27 @@ export function applyAction(state: GameState, action: Action): GameState {
       return s;
     }
 
+    case 'relocate': {
+      if (s.phase !== 'setup') throw new RuleError('Расстановка уже закончена');
+      const pc = pieceAt(s, action.from);
+      if (!pc || pc.owner !== s.setupPlayer) throw new RuleError('Здесь нет вашей фигуры');
+      const { x, y } = action.to;
+      if (!inBounds({ x, y }) || !setupRows(s.setupPlayer).includes(y)) throw new RuleError('Можно ставить только в свои 2 ряда');
+      if (x === pc.x && y === pc.y) return s;
+      const other = pieceAt(s, action.to);
+      if (other && other.owner !== s.setupPlayer) throw new RuleError('Клетка занята');
+      if (other) {
+        other.x = pc.x;
+        other.y = pc.y;
+        other.startY = pc.y;
+      }
+      pc.x = x;
+      pc.y = y;
+      pc.startY = y;
+      say(s, 'place', other ? `Поменялись местами ${label(pc)} и ${label(other)}` : `Переставлен ${label(pc)}`);
+      return s;
+    }
+
     case 'regenerateNodes': {
       if (s.phase !== 'setup') throw new RuleError('Поле можно менять только до боя');
       s.seed = action.seed;

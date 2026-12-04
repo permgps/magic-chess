@@ -184,6 +184,8 @@ export type Action =
   /** Поставить фигуру за игрока, который сейчас расставляется. */
   | { type: 'place'; defId: string; x: number; y: number }
   | { type: 'remove'; x: number; y: number }
+  /** Перенести свою фигуру при расстановке; если клетка занята своей фигурой — поменять их местами. */
+  | { type: 'relocate'; from: Pos; to: Pos }
   | { type: 'finishSetup' }
   | { type: 'regenerateNodes'; seed: number }
   | { type: 'setSettings'; settings: Partial<Settings> }

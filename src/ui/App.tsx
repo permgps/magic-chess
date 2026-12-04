@@ -408,7 +408,7 @@ export function App() {
           ❓ <span className="lbl">Правила</span>
         </button>
         <span className="spacer" />
-        <span className="hint">прототип · v0.11</span>
+        <span className="hint">прототип · v0.11.1</span>
       </div>
 
       <div className="layout">
@@ -418,6 +418,8 @@ export function App() {
             selectedId={activeId}
             marks={marks}
             onCellClick={onCellClick}
+            canDrag={(p) => state.phase === 'setup' && !aiTurn && pieceAt(state, p)?.owner === state.setupPlayer}
+            onDrop={(from, to) => dispatch({ type: 'relocate', from, to })}
             lastMove={lastAi}
             fx={fx}
             onHover={(pc) => (pc ? setHoveredId(pc.id) : selected && setHoveredId(null))}

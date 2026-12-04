@@ -51,6 +51,20 @@ describe('расстановка', () => {
     expect(s.pieces).toHaveLength(0);
   });
 
+  it('фигуру можно перенести, а с другой своей — поменять местами', () => {
+    let s = run(createGame(), place('K', 'e1'), place('Q', 'd1'));
+    const king = at(s, 'e1').id;
+    s = run(s, { type: 'relocate', from: sq('e1'), to: sq('e2') });
+    expect(at(s, 'e2').id).toBe(king);
+    expect(at(s, 'e2').startY).toBe(sq('e2').y);
+    expect(s.pieces.some((p) => p.x === sq('e1').x && p.y === sq('e1').y)).toBe(false);
+    s = run(s, { type: 'relocate', from: sq('e2'), to: sq('d1') });
+    expect(at(s, 'd1').id).toBe(king);
+    expect(at(s, 'e2').type).toBe('Q');
+    expect(s.pieces).toHaveLength(2);
+    expect(() => applyAction(s, { type: 'relocate', from: sq('d1'), to: sq('d3') })).toThrow(RuleError);
+  });
+
   it('после расстановки обоих начинается бой, первым ходит синий', () => {
     const s = run(
       createGame(),

@@ -45,7 +45,7 @@ export interface Fx {
 export const FX_DURATION_MS = 900;
 
 export function computeFx(before: GameState, after: GameState, action: Action, seq: number): Fx | null {
-  if (before.phase !== 'battle') return null;
+  if (before.phase !== 'battle' && action.type !== 'relocate') return null;
   const fx: Fx = {
     seq, after, before, delay: 150, motion: {}, shake: new Set(), overlays: [], ghosts: [], bolt: null, boardFlash: null,
   };
@@ -94,6 +94,11 @@ export function computeFx(before: GameState, after: GameState, action: Action, s
     }
   }
   for (const q of after.pieces) if (!was.has(q.id)) fx.motion[q.id] = { kind: 'appear' };
+  if (action.type === 'relocate') {
+    // Перетащенная фигура уже «в руке» над новой клеткой — скользит только та, с кем поменялись.
+    const dragged = before.pieces.find((p) => p.x === action.from.x && p.y === action.from.y);
+    if (dragged) delete fx.motion[dragged.id];
+  }
   return fx;
 }
 
