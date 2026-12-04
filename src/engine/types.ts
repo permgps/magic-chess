@@ -91,6 +91,8 @@ export type NodeLayout = 'all' | 'center' | 'tiered';
 export type NodeGrid = (Element | null)[][];
 
 export interface Settings {
+  /** Версия правил, под которые записаны настройки (для перевода старых сохранений). */
+  rulesVersion: number;
   /** Площадные эффекты задевают свои фигуры. */
   friendlyFire: boolean;
   /** Нижняя половина узлов — зеркало верхней. */

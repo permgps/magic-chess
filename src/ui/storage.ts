@@ -1,4 +1,15 @@
-import { DEFAULT_SETTINGS, ELEMENT_INFO, getDef, hasDef, PLAYER_NAME, SPELLS, squareName, type GameState } from '../engine';
+import {
+  DEFAULT_SETTINGS,
+  ELEMENT_INFO,
+  generateNodes,
+  getDef,
+  hasDef,
+  PLAYER_NAME,
+  RULES_VERSION,
+  SPELLS,
+  squareName,
+  type GameState,
+} from '../engine';
 
 const AUTOSAVE_KEY = 'magic-chess-autosave';
 const FORMAT = 'magic-chess';
@@ -25,11 +36,17 @@ export function parseSave(text: string): GameState {
   }
   // Сохранения до v0.4 (без kingIncome) — переводим на новые правила маны.
   const old = s.settings && !('kingIncome' in s.settings);
-  // Сохранения до v0.8: узлы были на всех клетках.
-  const noLayout = s.settings && !('nodeLayout' in s.settings);
+  // Сохранения до v0.9: узлы были на всех клетках, чар не было — переводим на новые правила.
+  const oldRules = (s.settings.rulesVersion ?? 0) < RULES_VERSION;
   s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
   if (old) s.settings.startMana = DEFAULT_SETTINGS.startMana;
-  if (noLayout) s.settings.nodeLayout = 'all';
+  if (oldRules) {
+    s.settings.rulesVersion = RULES_VERSION;
+    s.settings.nodeLayout = DEFAULT_SETTINGS.nodeLayout;
+    s.settings.spellDeck = DEFAULT_SETTINGS.spellDeck;
+    // Во время расстановки поле можно сменить сразу; начатый бой доигрывается на старом поле.
+    if (s.phase === 'setup') s.nodes = generateNodes(s.seed, s.settings.mirrorNodes, s.settings.nodeLayout);
+  }
   // Сохранения до v0.9: чар мага не было.
   if (!Array.isArray(s.spells)) s.spells = [[], []];
   if (s.skipTurnOf === undefined) s.skipTurnOf = null;

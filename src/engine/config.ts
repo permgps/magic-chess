@@ -80,7 +80,11 @@ export const MATCH_ATTACK_BONUS = 1;
 /** Мана за фигуру на узле своей стихии. */
 export const MATCH_INCOME = 1;
 
+/** Текущая версия правил: 2 — узлы в центре поля и чары мага (v0.9). */
+export const RULES_VERSION = 2;
+
 export const DEFAULT_SETTINGS: Settings = {
+  rulesVersion: RULES_VERSION,
   friendlyFire: true,
   mirrorNodes: true,
   nodeLayout: 'center',
