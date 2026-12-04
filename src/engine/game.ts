@@ -1,4 +1,4 @@
-import { BOARD_SIZE, inBounds, neighbors, samePos, setupRows, squareName } from './board';
+import { BOARD_SIZE, inBounds, neighbors, samePos, SETUP_ROWS, setupRows, squareName } from './board';
 import { abilityError, abilityTargets, ABILITIES } from './abilities';
 import { heal, label, newPiece, other, performAttack, PLAYER_NAME, say, damage } from './combat';
 import { ARMY_QUOTA, ARMY_REQUIRED, DEFAULT_SETTINGS, MATCH_INCOME, TYPE_TEMPLATES } from './config';
@@ -11,6 +11,8 @@ import {
   type Action,
   type GameState,
   type Mana,
+  type NodeGrid,
+  type NodeLayout,
   type Piece,
   type PieceType,
   type PlayerId,
@@ -27,15 +29,29 @@ export function emptyMana(value = 0): Mana {
   return Object.fromEntries(ELEMENTS.map((e) => [e, value])) as Mana;
 }
 
-/** Раскладка узлов: каждый ряд — перестановка 8 стихий; при mirror нижняя половина — зеркало верхней. */
-export function generateNodes(seed: number, mirror: boolean): Element[][] {
+/**
+ * Раскладка узлов: каждый ряд — перестановка 8 стихий; при mirror нижняя половина — зеркало верхней.
+ * При раскладке center в рядах расстановки узлов нет.
+ */
+export function generateNodes(seed: number, mirror: boolean, layout: NodeLayout = 'all'): NodeGrid {
   const rng = makeRng(seed);
   const rows: Element[][] = [];
   const half = BOARD_SIZE / 2;
   for (let y = 0; y < BOARD_SIZE; y++) {
     rows.push(mirror && y >= half ? [...rows[BOARD_SIZE - 1 - y]] : shuffle(ELEMENTS, rng));
   }
-  return rows;
+  if (layout !== 'center') return rows;
+  return rows.map((row, y) => (isCenterRow(y) ? row : row.map(() => null)));
+}
+
+/** Ряды 3–6 (середина поля, между рядами расстановки). */
+export function isCenterRow(y: number): boolean {
+  return y >= SETUP_ROWS && y < BOARD_SIZE - SETUP_ROWS;
+}
+
+/** Сколько маны даёт узел клетки фигуре своей стихии (без особых свойств фигуры). */
+export function nodeIncome(s: GameState, y: number): number {
+  return s.settings.nodeLayout === 'tiered' && isCenterRow(y) ? MATCH_INCOME + 1 : MATCH_INCOME;
 }
 
 export function createGame(opts: { seed?: number; settings?: Partial<Settings> } = {}): GameState {
@@ -50,7 +66,7 @@ export function createGame(opts: { seed?: number; settings?: Partial<Settings> }
     winner: null,
     nextId: 1,
     log: [],
-    nodes: generateNodes(seed, settings.mirrorNodes),
+    nodes: generateNodes(seed, settings.mirrorNodes, settings.nodeLayout),
     seed,
     settings,
     mana: [emptyMana(), emptyMana()],
@@ -74,7 +90,7 @@ export interface PieceSpec {
 /** Сразу начать бой с заданной позиции (для тестов и отладки). Квота не проверяется. */
 export function createBattle(
   specs: PieceSpec[],
-  opts: { current?: PlayerId; seed?: number; settings?: Partial<Settings>; nodes?: Element[][] } = {},
+  opts: { current?: PlayerId; seed?: number; settings?: Partial<Settings>; nodes?: NodeGrid } = {},
 ): GameState {
   const s = createGame({ seed: opts.seed, settings: opts.settings });
   if (opts.nodes) s.nodes = opts.nodes;
@@ -204,7 +220,10 @@ export function incomePreview(s: GameState, player: PlayerId): Mana {
   for (const pc of s.pieces) {
     if (pc.owner !== player || isStone(pc) || !pc.element) continue;
     if (s.settings.kingIncome && pc.type === 'K') inc[pc.element] += 1;
-    if (onOwnNode(s, pc)) inc[pc.element] += getDef(pc.defId).passive.income ?? MATCH_INCOME;
+    if (onOwnNode(s, pc)) {
+      // Особый доход фигуры (Гном-шахтёр) заменяет обычную +1; бонус центра при tiered добавляется сверху.
+      inc[pc.element] += (getDef(pc.defId).passive.income ?? MATCH_INCOME) + nodeIncome(s, pc.y) - MATCH_INCOME;
+    }
   }
   return inc;
 }
@@ -256,7 +275,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'regenerateNodes': {
       if (s.phase !== 'setup') throw new RuleError('Поле можно менять только до боя');
       s.seed = action.seed;
-      s.nodes = generateNodes(s.seed, s.settings.mirrorNodes);
+      s.nodes = generateNodes(s.seed, s.settings.mirrorNodes, s.settings.nodeLayout);
       say(s, 'info', 'Новая раскладка узлов');
       return s;
     }
@@ -265,10 +284,11 @@ export function applyAction(state: GameState, action: Action): GameState {
       // Настройки компьютера можно менять и в бою; остальные — только до боя.
       const aiOnly = Object.keys(action.settings).every((k) => k === 'vsAi' || k === 'aiPlayer' || k === 'aiDepth');
       if (s.phase !== 'setup' && !aiOnly) throw new RuleError('Настройки можно менять только до боя');
-      const mirrorChanged =
-        action.settings.mirrorNodes !== undefined && action.settings.mirrorNodes !== s.settings.mirrorNodes;
+      const nodesChanged =
+        (action.settings.mirrorNodes !== undefined && action.settings.mirrorNodes !== s.settings.mirrorNodes) ||
+        (action.settings.nodeLayout !== undefined && action.settings.nodeLayout !== s.settings.nodeLayout);
       s.settings = { ...s.settings, ...action.settings };
-      if (mirrorChanged) s.nodes = generateNodes(s.seed, s.settings.mirrorNodes);
+      if (nodesChanged) s.nodes = generateNodes(s.seed, s.settings.mirrorNodes, s.settings.nodeLayout);
       return s;
     }
 

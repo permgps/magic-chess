@@ -28,9 +28,21 @@ describe('узлы силы', () => {
     expect(generateNodes(7, true)).not.toEqual(generateNodes(8, true));
   });
 
+  it('раскладка center: в рядах расстановки узлов нет, в рядах 3–6 — перестановки стихий', () => {
+    const rows = generateNodes(42, true, 'center');
+    for (const y of [0, 1, 6, 7]) expect(rows[y].every((e) => e === null)).toBe(true);
+    for (const y of [2, 3, 4, 5]) expect([...rows[y]].sort()).toEqual([...ELEMENTS].sort());
+    expect(rows.slice(2, 6)).toEqual(generateNodes(42, true).slice(2, 6));
+  });
+
+  it('смена раскладки в настройках перегенерирует узлы', () => {
+    const s = applyAction(createGame({ seed: 5 }), { type: 'setSettings', settings: { nodeLayout: 'center' } });
+    expect(s.nodes).toEqual(generateNodes(5, true, 'center'));
+  });
+
   it('переключение зеркальности перегенерирует узлы', () => {
     const s = applyAction(createGame({ seed: 5 }), { type: 'setSettings', settings: { mirrorNodes: false } });
-    expect(s.nodes).toEqual(generateNodes(5, false));
+    expect(s.nodes).toEqual(generateNodes(5, false, 'center'));
   });
 });
 
@@ -49,6 +61,16 @@ describe('мана', () => {
 
   it('Гном-шахтёр даёт +2', () => {
     expect(b([['earth_miner', 0, 'a2']], { nodes: uniformNodes('earth') }).mana[0].earth).toBe(2);
+  });
+
+  it('раскладка tiered: в рядах 3–6 узел даёт +2, в рядах расстановки +1', () => {
+    const s = b([['fire_rook', 0, 'a1'], ['fire_spark', 0, 'b4'], ['earth_miner', 0, 'c5']], {
+      nodes: uniformNodes('fire').map((row) => row.map((e, x) => (x === 2 ? 'earth' : e))),
+      settings: { nodeLayout: 'tiered' },
+    });
+    const inc = incomePreview(s, 0);
+    expect(inc.fire).toBe(1 + 2);
+    expect(inc.earth).toBe(3); // шахтёр: свои +2 и ещё +1 за середину поля
   });
 
   it('прогноз дохода', () => {

@@ -10,6 +10,7 @@ import {
   ELEMENTS,
   getDef,
   incomePreview,
+  nodeIncome,
   PLAYER_NAME,
   TRAITS,
   type AbilityId,
@@ -120,8 +121,8 @@ function ElementCard({ state, element, onClose }: { state: GameState; element: E
         <b>Черта «{trait.name}»</b>: {trait.text}
       </div>
       <div className="hint" style={{ color: '#444' }}>
-        Мана этой стихии тратится на магию фигур этой стихии. Доход: +1 за каждую свою фигуру этой стихии на узле{' '}
-        {info.icon}
+        Мана этой стихии тратится на магию фигур этой стихии. Доход: за каждую свою фигуру этой стихии на узле{' '}
+        {info.icon} {LAYOUT_INCOME[state.settings.nodeLayout]}
         {state.settings.kingIncome ? ` и +1, если король этой стихии` : ''}.
       </div>
       <div className="hint" style={{ color: '#444' }}>
@@ -130,6 +131,17 @@ function ElementCard({ state, element, onClose }: { state: GameState; element: E
       </div>
     </div>
   );
+}
+
+const LAYOUT_INCOME = {
+  all: '+1',
+  center: '+1 (узлы есть только в рядах 3–6)',
+  tiered: '+2 в рядах 3–6 и +1 в рядах 1, 2, 7, 8',
+} as const;
+
+/** Доход фигуры на своём узле (с учётом особого дохода, например у Гнома-шахтёра). */
+function incomeOf(state: GameState, piece: Piece): number {
+  return (getDef(piece.defId).passive.income ?? 1) + nodeIncome(state, piece.y) - 1;
 }
 
 interface InfoProps {
@@ -186,7 +198,8 @@ export function PieceInfo({ state, piece, canCommand, activeAbility, prompt, onA
       </div>
       {match && piece.element && (
         <div className="match-note">
-          ✨ Стоит на узле своей стихии ({ELEMENT_INFO[piece.element].icon}): +1 Атк и +1 мана каждый ход
+          ✨ Стоит на узле своей стихии ({ELEMENT_INFO[piece.element].icon}): +1 Атк и +
+          {incomeOf(state, piece)} маны каждый ход
         </div>
       )}
       <div className="desc">

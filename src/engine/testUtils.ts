@@ -2,7 +2,7 @@ import { sq, squareName } from './board';
 import type { Element } from './elements';
 import { createBattle } from './game';
 import { pieceAt } from './movement';
-import type { GameState, Piece, PlayerId, Pos, Settings } from './types';
+import type { GameState, NodeGrid, Piece, PlayerId, Pos, Settings } from './types';
 
 /** ['R', 0, 'a1'] — синяя ладья без стихии; ['fire_rook', 1, 'h8', 3] — красная Саламандра с 3 HP. */
 export type Spec = [string, PlayerId, string, number?];
@@ -10,7 +10,7 @@ export type Spec = [string, PlayerId, string, number?];
 export interface BattleOpts {
   current?: PlayerId;
   settings?: Partial<Settings>;
-  nodes?: Element[][];
+  nodes?: NodeGrid;
 }
 
 /** Поле, где все узлы одной стихии (удобно для тестов совпадения). */

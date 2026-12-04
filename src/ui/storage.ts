@@ -25,8 +25,11 @@ export function parseSave(text: string): GameState {
   }
   // Сохранения до v0.4 (без kingIncome) — переводим на новые правила маны.
   const old = s.settings && !('kingIncome' in s.settings);
+  // Сохранения до v0.8: узлы были на всех клетках.
+  const noLayout = s.settings && !('nodeLayout' in s.settings);
   s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
   if (old) s.settings.startMana = DEFAULT_SETTINGS.startMana;
+  if (noLayout) s.settings.nodeLayout = 'all';
   for (const pc of s.pieces) if (!hasDef(pc.defId)) throw new Error(`Неизвестная фигура в сохранении: ${pc.defId}`);
   return s;
 }
@@ -69,7 +72,7 @@ export function logAsText(state: GameState): string {
   );
   lines.push('');
   lines.push('Узлы (ряд 8 сверху):');
-  state.nodes.forEach((row, y) => lines.push(`${8 - y}: ${row.map((e) => ELEMENT_INFO[e].name.slice(0, 3)).join(' ')}`));
+  state.nodes.forEach((row, y) => lines.push(`${8 - y}: ${row.map((e) => (e ? ELEMENT_INFO[e].name.slice(0, 3) : '---')).join(' ')}`));
   lines.push('');
   lines.push('Фигуры сейчас:');
   for (const pc of state.pieces) {

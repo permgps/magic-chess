@@ -24,13 +24,13 @@ const empty = (s: GameState, square: string) => pieceAt(s, sq(square)) === undef
 describe('общие правила способностей', () => {
   it('списывает ману своей стихии и передаёт ход', () => {
     const s = cast(b([['air_queen', 0, 'a1'], ['R', 1, 'd4']]), 'a1', 'lightning', 'd4');
-    expect(s.mana[0].air).toBe(7);
+    expect(s.mana[0].air).toBe(4);
     expect(s.current).toBe(1);
   });
 
   it('без маны нельзя', () => {
     const s = b([['air_queen', 0, 'a1'], ['R', 1, 'd4']]);
-    s.mana[0].air = 2;
+    s.mana[0].air = 5;
     expect(() => cast(s, 'a1', 'lightning', 'd4')).toThrow(/маны/);
   });
 
@@ -49,17 +49,17 @@ describe('Огонь', () => {
     expect(empty(s2, 'a3')).toBe(false);
   });
 
-  it('Огненный шар: 2 урона цели и 1 соседям', () => {
-    const s = cast(b([['fire_bishop', 0, 'c1'], ['R', 1, 'e3'], ['P', 1, 'f4'], ['P', 0, 'f2']]), 'c1', 'fireball', 'e3');
-    expect(at(s, 'e3').hp).toBe(4);
-    expect(at(s, 'f4').hp).toBe(1);
-    expect(at(s, 'f2').hp).toBe(1);
+  it('Огненный шар: 4 урона цели и 2 соседям', () => {
+    const s = cast(b([['fire_bishop', 0, 'c1'], ['R', 1, 'e3'], ['R', 1, 'f4'], ['R', 0, 'f2']]), 'c1', 'fireball', 'e3');
+    expect(at(s, 'e3').hp).toBe(2);
+    expect(at(s, 'f4').hp).toBe(4);
+    expect(at(s, 'f2').hp).toBe(4);
   });
 
-  it('Огненный прыжок: прыжок и 1 урон врагам вокруг', () => {
-    const s = cast(b([['fire_knight', 0, 'b1'], ['P', 1, 'd4'], ['P', 0, 'b2']]), 'b1', 'fire_leap', 'c3');
+  it('Огненный прыжок: прыжок и 2 урона врагам вокруг', () => {
+    const s = cast(b([['fire_knight', 0, 'b1'], ['R', 1, 'd4'], ['P', 0, 'b2']]), 'b1', 'fire_leap', 'c3');
     expect(at(s, 'c3').defId).toBe('fire_knight');
-    expect(at(s, 'd4').hp).toBe(1);
+    expect(at(s, 'd4').hp).toBe(4);
     expect(at(s, 'b2').hp).toBe(2);
   });
 });
@@ -67,28 +67,29 @@ describe('Огонь', () => {
 describe('Вода', () => {
   it('Цунами отталкивает врагов в радиусе 2; врезавшиеся получают урон', () => {
     const s = cast(
-      b([['water_queen', 0, 'd4'], ['P', 1, 'e5'], ['P', 1, 'd6'], ['P', 1, 'c3'], ['P', 0, 'b2']]),
+      b([['water_queen', 0, 'd4'], ['P', 1, 'e5'], ['P', 1, 'd6'], ['R', 1, 'c3'], ['P', 0, 'b2']]),
       'd4', 'tsunami',
     );
-    expect(at(s, 'f6').type).toBe('P');
-    expect(at(s, 'd7').type).toBe('P');
-    expect(at(s, 'c3').hp).toBe(1);
+    expect(at(s, 'g7').type).toBe('P');
+    expect(at(s, 'd8').type).toBe('P');
+    expect(at(s, 'c3').hp).toBe(4);
   });
 
-  it('Волна отталкивает первую фигуру на 2 клетки', () => {
+  it('Волна отталкивает первую фигуру на 3 клетки', () => {
     const s = cast(b([['water_rook', 0, 'a1'], ['R', 1, 'a3']]), 'a1', 'wave', 'a3');
-    expect(at(s, 'a5').type).toBe('R');
+    expect(at(s, 'a6').type).toBe('R');
     const s2 = cast(b([['water_rook', 0, 'a1'], ['R', 1, 'a3'], ['P', 1, 'a4']]), 'a1', 'wave', 'a3');
-    expect(at(s2, 'a3').hp).toBe(5);
+    expect(at(s2, 'a3').hp).toBe(4);
   });
 
-  it('Исцеление: +3 HP', () => {
-    expect(at(cast(b([['water_bishop', 0, 'c1'], ['R', 0, 'b2', 2]]), 'c1', 'heal', 'b2'), 'b2').hp).toBe(5);
+  it('Исцеление: +4 HP', () => {
+    expect(at(cast(b([['water_bishop', 0, 'c1'], ['R', 0, 'b2', 1]]), 'c1', 'heal', 'b2'), 'b2').hp).toBe(5);
   });
 
-  it('Утянуть: враг оказывается вплотную', () => {
-    const s = cast(b([['water_knight', 0, 'a1'], ['P', 1, 'a4']]), 'a1', 'pull', 'a4');
+  it('Утянуть: враг оказывается вплотную и не может уйти', () => {
+    const s = cast(b([['water_knight', 0, 'a1'], ['R', 1, 'a4']]), 'a1', 'pull', 'a4');
     expect(at(s, 'a2').owner).toBe(1);
+    expect(legalMoves(s, at(s, 'a2'))).toEqual([]);
   });
 });
 
@@ -98,14 +99,14 @@ describe('Воздух', () => {
     expect(at(s, 'f3').owner).toBe(1);
   });
 
-  it('Молния: 3 урона в радиусе 4', () => {
-    expect(at(cast(b([['air_queen', 0, 'a1'], ['R', 1, 'd4']]), 'a1', 'lightning', 'd4'), 'd4').hp).toBe(3);
+  it('Молния: 5 урона в радиусе 4', () => {
+    expect(at(cast(b([['air_queen', 0, 'a1'], ['R', 1, 'd4']]), 'a1', 'lightning', 'd4'), 'd4').hp).toBe(1);
   });
 
-  it('Цепная молния: 2 урона цели и 1 соседу', () => {
-    const s = cast(b([['air_rook', 0, 'a1'], ['R', 1, 'a4'], ['P', 1, 'b4']]), 'a1', 'chain_lightning', 'a4');
-    expect(at(s, 'a4').hp).toBe(4);
-    expect(at(s, 'b4').hp).toBe(1);
+  it('Цепная молния: 4 урона цели и 2 соседу', () => {
+    const s = cast(b([['air_rook', 0, 'a1'], ['R', 1, 'a4'], ['R', 1, 'b4']]), 'a1', 'chain_lightning', 'a4');
+    expect(at(s, 'a4').hp).toBe(2);
+    expect(at(s, 'b4').hp).toBe(4);
   });
 
   it('Попутный ветер: своя фигура сразу ходит, другие действовать не могут', () => {
@@ -126,14 +127,14 @@ describe('Воздух', () => {
 });
 
 describe('Земля', () => {
-  it('Землетрясение: 2 урона всем вокруг', () => {
+  it('Землетрясение: 3 урона всем вокруг', () => {
     const s = cast(b([['earth_queen', 0, 'd4'], ['P', 1, 'd5'], ['P', 0, 'c3']]), 'd4', 'quake');
     expect(empty(s, 'd5') && empty(s, 'c3')).toBe(true);
   });
 
-  it('Таран: удар Атк+2 и отталкивание', () => {
+  it('Таран: удар Атк+3 и отталкивание', () => {
     const s = cast(b([['earth_rook', 0, 'a1'], ['R', 1, 'a3']]), 'a1', 'ram', 'a3');
-    expect(at(s, 'a4').hp).toBe(2);
+    expect(at(s, 'a4').hp).toBe(1);
   });
 
   it('Каменная стена ставит камень', () => {
@@ -154,20 +155,20 @@ describe('Смерть', () => {
     expect(at(cast(s, 'e1', 'raise_dead', 'e2'), 'e2').defId).toBe('death_skeleton');
   });
 
-  it('Смертельный удар уничтожает врага с HP ≤ 3', () => {
-    expect(empty(cast(b([['death_queen', 0, 'd1'], ['R', 1, 'd4', 3]]), 'd1', 'reap', 'd4'), 'd4')).toBe(true);
-    expect(() => cast(b([['death_queen', 0, 'd1'], ['R', 1, 'd4', 4]]), 'd1', 'reap', 'd4')).toThrow(RuleError);
+  it('Смертельный удар уничтожает врага с HP ≤ 4', () => {
+    expect(empty(cast(b([['death_queen', 0, 'd1'], ['R', 1, 'd4', 4]]), 'd1', 'reap', 'd4'), 'd4')).toBe(true);
+    expect(() => cast(b([['death_queen', 0, 'd1'], ['R', 1, 'd4', 5]]), 'd1', 'reap', 'd4')).toThrow(RuleError);
   });
 
-  it('Высасывание: 2 урона и лечение себя', () => {
-    const s = cast(b([['death_rook', 0, 'a1', 3], ['R', 1, 'a4']]), 'a1', 'drain', 'a4');
-    expect(at(s, 'a4').hp).toBe(4);
+  it('Высасывание: 4 урона и лечение себя', () => {
+    const s = cast(b([['death_rook', 0, 'a1', 1], ['R', 1, 'a4']]), 'a1', 'drain', 'a4');
+    expect(at(s, 'a4').hp).toBe(2);
     expect(at(s, 'a1').hp).toBe(5);
   });
 
-  it('Проклятие: −1 Атк навсегда', () => {
+  it('Проклятие: −2 Атк навсегда', () => {
     const s = cast(b([['death_bishop', 0, 'c1'], ['R', 1, 'e3']]), 'c1', 'curse', 'e3');
-    expect(at(s, 'e3').curse).toBe(1);
+    expect(at(s, 'e3').curse).toBe(2);
   });
 });
 
@@ -258,8 +259,8 @@ describe('Свет', () => {
     expect(at(s, 'b2').shield).toBe(false);
   });
 
-  it('Очищение снимает эффекты и лечит на 2', () => {
-    const s0 = b([['light_knight', 0, 'b1'], ['R', 0, 'b2', 3]]);
+  it('Очищение снимает эффекты и лечит на 3', () => {
+    const s0 = b([['light_knight', 0, 'b1'], ['R', 0, 'b2', 2]]);
     at(s0, 'b2').curse = 1;
     at(s0, 'b2').delayedUntil = 99;
     const s = cast(s0, 'b1', 'cleanse', 'b2');

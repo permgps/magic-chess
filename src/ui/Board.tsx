@@ -1,4 +1,4 @@
-import { BOARD_SIZE, ELEMENT_INFO, setupRows, type GameState, type Piece, type Pos } from '../engine';
+import { BOARD_SIZE, ELEMENT_INFO, nodeIncome, setupRows, type GameState, type Piece, type Pos } from '../engine';
 import { PieceView } from './PieceView';
 
 export interface CellMarks {
@@ -26,9 +26,13 @@ export function Board({ state, selectedId, marks, onCellClick, onHover, lastMove
   for (let y = 0; y < BOARD_SIZE; y++) {
     for (let x = 0; x < BOARD_SIZE; x++) {
       const pc = state.pieces.find((p) => p.x === x && p.y === y);
-      const node = ELEMENT_INFO[state.nodes[y][x]];
+      const el = state.nodes[y][x];
+      const node = el ? ELEMENT_INFO[el] : null;
+      const income = node ? nodeIncome(state, y) : 0;
       const cls = ['cell', (x + y) % 2 === 0 ? 'light' : 'dark'];
       if (zone.includes(y)) cls.push('setup-zone');
+      if (!node) cls.push('no-node');
+      if (income > 1) cls.push('rich');
       if (pc && pc.id === selectedId) cls.push('selected');
       if (has(marks.targets, x, y)) cls.push('target');
       if (has(marks.ability, x, y)) cls.push('ability');
@@ -38,13 +42,16 @@ export function Board({ state, selectedId, marks, onCellClick, onHover, lastMove
         <div
           key={`${x}-${y}`}
           className={cls.join(' ')}
-          style={{ background: node.color }}
+          style={node ? { background: node.color } : undefined}
           onClick={() => onCellClick({ x, y })}
           onMouseEnter={() => onHover(pc ?? null, { x, y })}
         >
-          <span className="node" title={`Узел: ${node.name}`}>
-            {node.icon}
-          </span>
+          {node && (
+            <span className="node" title={`Узел: ${node.name} (+${income} маны фигуре этой стихии)`}>
+              {node.icon}
+              {income > 1 && <sup>×{income}</sup>}
+            </span>
+          )}
           {pc && <PieceView piece={pc} state={state} />}
           {has(marks.moves, x, y) && <span className="dot" />}
         </div>,

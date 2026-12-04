@@ -41,6 +41,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .cell.dark { background: #d9d2c0; }
 .cell.setup-zone::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px rgba(75, 63, 143, 0.35); pointer-events: none; }
 .cell .node { position: absolute; top: 2px; left: 3px; font-size: calc(var(--cell) * 0.2); opacity: 0.9; }
+.cell .node sup { font-size: 0.6em; font-weight: 700; color: #7a4b00; margin-left: 1px; }
+.cell.rich { box-shadow: inset 0 0 0 2px rgba(200, 150, 30, 0.45); }
 
 .cell.selected { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
 .cell .dot { position: absolute; width: 26%; height: 26%; border-radius: 50%; background: rgba(40, 150, 70, 0.55); pointer-events: none; }

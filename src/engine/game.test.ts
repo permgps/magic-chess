@@ -131,7 +131,7 @@ describe('случайная армия на своих узлах', () => {
     let better = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const rng = makeRng(seed);
-      const s = createGame({ seed });
+      const s = createGame({ seed, settings: { nodeLayout: 'all' } });
       const owner = (seed % 2) as 0 | 1;
       const army = standardArmyActions(owner, (type) => {
         const options = PIECE_DEFS.filter((d) => d.type === type);

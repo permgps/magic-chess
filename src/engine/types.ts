@@ -68,11 +68,24 @@ export interface Piece {
 
 export type Phase = 'setup' | 'battle' | 'over';
 
+/**
+ * Раскладка узлов стихий:
+ * all — узел на каждой клетке, каждый даёт +1 маны;
+ * center — узлы только в рядах 3–6, в рядах расстановки их нет;
+ * tiered — узлы везде, но в рядах 3–6 дают +2 маны (в рядах 1, 2, 7, 8 — +1).
+ */
+export type NodeLayout = 'all' | 'center' | 'tiered';
+
+/** nodes[y][x] — стихия узла или null, если узла нет. */
+export type NodeGrid = (Element | null)[][];
+
 export interface Settings {
   /** Площадные эффекты задевают свои фигуры. */
   friendlyFire: boolean;
   /** Нижняя половина узлов — зеркало верхней. */
   mirrorNodes: boolean;
+  /** Где лежат узлы стихий и сколько маны они дают. */
+  nodeLayout: NodeLayout;
   startMana: number;
   /** Король каждый ход приносит +1 ману своей стихии. */
   kingIncome: boolean;
@@ -120,8 +133,8 @@ export interface GameState {
   winner: PlayerId | null;
   nextId: number;
   log: LogEntry[];
-  /** nodes[y][x] — стихия узла на клетке. */
-  nodes: Element[][];
+  /** nodes[y][x] — стихия узла на клетке (null — клетка без узла). */
+  nodes: NodeGrid;
   seed: number;
   settings: Settings;
   mana: [Mana, Mana];

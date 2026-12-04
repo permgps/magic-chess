@@ -1,0 +1,95 @@
+/**
+ * Симуляция партий «компьютер против компьютера» для проверки баланса.
+ * Обычный прогон тестов её пропускает. Запуск:
+ *   SIM=1 SIM_LAYOUT=center SIM_GAMES=10 SIM_SEED=1 SIM_DEPTH=3 npx vitest run src/engine/sim.test.ts
+ * Каждая партия дописывается строкой JSON в файл SIM_OUT (по умолчанию sim-results.jsonl).
+ */
+// @ts-ignore — типы Node в проекте не подключены; симуляция запускается только под vitest
+import { appendFileSync } from 'node:fs';
+import { describe, it } from 'vitest';
+import { ABILITIES } from './abilities';
+import { chooseAction } from './ai';
+import { applyAction, arrangeOnNodes, createGame, incomePreview, standardArmyActions } from './game';
+import { PIECE_DEFS } from './pieces';
+import { makeRng } from './rng';
+import type { GameState, NodeLayout } from './types';
+
+declare const process: { env: Record<string, string | undefined> };
+const env = process.env;
+
+interface GameStats {
+  seed: number;
+  winner: number | null;
+  plies: number;
+  income: number; // средний доход маны за ход одного игрока
+  spells: number; // заклинаний за партию
+  spellCost: number; // потрачено маны на заклинания
+  attacks: number;
+  advance: number; // среднее продвижение фигур от своего заднего ряда (в рядах)
+  deaths: number;
+  kingMagicDmg: number;
+}
+
+function playGame(seed: number, layout: NodeLayout, depth: number, maxPlies: number): GameStats {
+  const rng = makeRng(seed * 7919);
+  let s: GameState = createGame({ seed, settings: { nodeLayout: layout } });
+  for (const owner of [0, 1] as const) {
+    const army = standardArmyActions(owner, (type) => {
+      const options = PIECE_DEFS.filter((d) => d.type === type);
+      return options[Math.floor(rng() * options.length)].id;
+    });
+    for (const a of arrangeOnNodes(s, owner, army)) s = applyAction(s, a);
+    s = applyAction(s, { type: 'finishSetup' });
+  }
+  const st: GameStats = {
+    seed, winner: null, plies: 0, income: 0, spells: 0, spellCost: 0, attacks: 0, advance: 0, deaths: 0, kingMagicDmg: 0,
+  };
+  let incomeSamples = 0;
+  let advSamples = 0;
+  let lastTurn = -1;
+  for (let ply = 0; ply < maxPlies && s.phase === 'battle'; ply++) {
+    if (s.turn !== lastTurn) {
+      lastTurn = s.turn;
+      const inc = incomePreview(s, s.current);
+      st.income += Object.values(inc).reduce((a, b) => a + b, 0);
+      incomeSamples++;
+    }
+    for (const pc of s.pieces) {
+      if (pc.type === 'K' || pc.type === 'S') continue;
+      st.advance += pc.owner === 0 ? 7 - pc.y : pc.y;
+      advSamples++;
+    }
+    const { action } = chooseAction(s, { depth, timeMs: 1500, random: rng });
+    if (action.type === 'ability') {
+      st.spells++;
+      st.spellCost += ABILITIES[action.abilityId].cost;
+    } else if (action.type === 'attack') st.attacks++;
+    const enemyKing = s.pieces.find((p) => p.type === 'K' && p.owner !== s.current);
+    const kingHp = enemyKing?.hp ?? 0;
+    s = applyAction(s, action);
+    if (action.type === 'ability' && enemyKing) {
+      const after = s.pieces.find((p) => p.id === enemyKing.id)?.hp ?? 0;
+      st.kingMagicDmg += Math.max(0, kingHp - after);
+    }
+    st.plies = ply + 1;
+  }
+  st.winner = s.phase === 'over' ? s.winner : null;
+  st.income /= Math.max(1, incomeSamples);
+  st.advance /= Math.max(1, advSamples);
+  st.deaths = s.deaths;
+  return st;
+}
+
+describe.skipIf(!env.SIM)('симуляция', () => {
+  it('партии компьютер против компьютера', () => {
+    const layout = (env.SIM_LAYOUT ?? 'all') as NodeLayout;
+    const games = Number(env.SIM_GAMES ?? 4);
+    const first = Number(env.SIM_SEED ?? 1);
+    const depth = Number(env.SIM_DEPTH ?? 3);
+    const maxPlies = Number(env.SIM_PLIES ?? 200);
+    for (let i = 0; i < games; i++) {
+      const r = playGame(first + i, layout, depth, maxPlies);
+      appendFileSync(env.SIM_OUT ?? 'sim-results.jsonl', JSON.stringify({ layout, depth, ...r }) + '\n');
+    }
+  }, 3_600_000);
+});

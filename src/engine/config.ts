@@ -83,6 +83,7 @@ export const MATCH_INCOME = 1;
 export const DEFAULT_SETTINGS: Settings = {
   friendlyFire: true,
   mirrorNodes: true,
+  nodeLayout: 'center',
   startMana: 3,
   kingIncome: true,
   vsAi: false,

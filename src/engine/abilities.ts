@@ -86,58 +86,58 @@ function teleport(s: GameState, pc: Piece, to: Pos): void {
 const LIST: AbilityDef[] = [
   // ---------- Огонь ----------
   {
-    id: 'fire_breath', name: 'Огненное дыхание', cost: 3,
-    text: '2 урона всем фигурам на прямой из 3 клеток в выбранном направлении.',
+    id: 'fire_breath', name: 'Огненное дыхание', cost: 6,
+    text: '3 урона всем фигурам на прямой из 3 клеток в выбранном направлении.',
     prompts: ['Выберите направление (соседняя клетка по прямой)'],
     steps: [orthoDirections],
     apply(s, c, [t]) {
       const d = dirTo(c, t);
       for (let n = 1; n <= 3; n++) {
         const pc = pieceAt(s, step(c, d, n));
-        if (pc && affects(s, c, pc)) damage(s, pc, 2, 'ability', c.id);
+        if (pc && affects(s, c, pc)) damage(s, pc, 3, 'ability', c.id);
       }
     },
   },
   {
-    id: 'fireball', name: 'Огненный шар', cost: 3,
-    text: '2 урона цели на своей диагонали и 1 урон её соседям.',
+    id: 'fireball', name: 'Огненный шар', cost: 6,
+    text: '4 урона цели на своей диагонали и 2 урона её соседям.',
     prompts: ['Выберите врага на своей диагонали'],
     steps: [enemyOnOwnLines('diag')],
     apply(s, c, [t]) {
       const target = at(s, t);
       const around = neighbors(t).map((p) => pieceAt(s, p)).filter((p): p is Piece => !!p);
-      damage(s, target, 2, 'ability', c.id);
-      for (const p of around) if (affects(s, c, p)) damage(s, p, 1, 'ability', c.id);
+      damage(s, target, 4, 'ability', c.id);
+      for (const p of around) if (affects(s, c, p)) damage(s, p, 2, 'ability', c.id);
     },
   },
   {
-    id: 'fire_leap', name: 'Огненный прыжок', cost: 2,
-    text: 'Прыжок конём, затем 1 урон всем врагам вокруг точки приземления.',
+    id: 'fire_leap', name: 'Огненный прыжок', cost: 4,
+    text: 'Прыжок конём, затем 2 урона всем врагам вокруг точки приземления.',
     prompts: ['Выберите клетку для прыжка'],
     steps: [knightCells],
     apply(s, c, [t]) {
       teleport(s, c, t);
       const around = neighbors(t).map((p) => pieceAt(s, p)).filter((p): p is Piece => !!p && p.owner !== c.owner);
-      for (const p of around) damage(s, p, 1, 'ability', c.id);
+      for (const p of around) damage(s, p, 2, 'ability', c.id);
     },
   },
 
   // ---------- Вода ----------
   {
-    id: 'tsunami', name: 'Цунами', cost: 5,
-    text: 'Все враги в радиусе 2 отталкиваются на 1 клетку; врезавшиеся получают 1 урон.',
+    id: 'tsunami', name: 'Цунами', cost: 8,
+    text: 'Все враги в радиусе 2 отталкиваются на 2 клетки; врезавшиеся получают 2 урона.',
     prompts: [],
     steps: [],
     apply(s, c) {
       const victims = s.pieces
         .filter((p) => p.owner !== c.owner && chebyshev(p, c) <= 2)
         .sort((a, b) => chebyshev(b, c) - chebyshev(a, c));
-      for (const p of victims) push(s, p, dirTo(c, p), 1, 1, c.id);
+      for (const p of victims) push(s, p, dirTo(c, p), 2, 2, c.id);
     },
   },
   {
-    id: 'wave', name: 'Волна', cost: 3,
-    text: 'Первая фигура на прямой отталкивается на 2 клетки; удар о препятствие — 1 урон.',
+    id: 'wave', name: 'Волна', cost: 5,
+    text: 'Первая фигура на прямой отталкивается на 3 клетки; удар о препятствие — 2 урона.',
     prompts: ['Выберите первую фигуру на прямой'],
     steps: [
       (s, c) => {
@@ -146,33 +146,34 @@ const LIST: AbilityDef[] = [
       },
     ],
     apply(s, c, [t]) {
-      push(s, at(s, t), dirTo(c, t), 2, 1, c.id);
+      push(s, at(s, t), dirTo(c, t), 3, 2, c.id);
     },
   },
   {
-    id: 'heal', name: 'Исцеление', cost: 2,
-    text: '+3 HP своей фигуре в радиусе 2.',
+    id: 'heal', name: 'Исцеление', cost: 5,
+    text: '+4 HP своей фигуре в радиусе 2.',
     prompts: ['Выберите свою раненую фигуру'],
     steps: [alliesInRadius(2, { self: true, filter: (_s, p) => p.hp < p.maxHp })],
     apply(s, _c, [t]) {
-      heal(s, at(s, t), 3, 'исцеление');
+      heal(s, at(s, t), 4, 'исцеление');
     },
   },
   {
-    id: 'pull', name: 'Утянуть', cost: 3,
-    text: 'Притягивает врага с прямой (до 3 клеток) вплотную к себе.',
+    id: 'pull', name: 'Утянуть', cost: 4,
+    text: 'Притягивает врага с прямой (до 3 клеток) вплотную к себе; в свой следующий ход он не сможет уйти.',
     prompts: ['Выберите врага на прямой, не вплотную'],
     steps: [(s, c) => enemiesOnLines(s, c, ORTHO, 3).filter((p) => isUnit(p) && chebyshev(p, c) > 1).map(pos)],
     apply(s, c, [t]) {
       const target = at(s, t);
       const d = dirTo(c, t);
       teleport(s, target, step(c, d));
+      target.delayedUntil = nextTurnOf(s, target.owner);
     },
   },
 
   // ---------- Воздух ----------
   {
-    id: 'gust', name: 'Порыв', cost: 2,
+    id: 'gust', name: 'Порыв', cost: 3,
     text: 'Сдвигает любую фигуру в радиусе 3 на 1 клетку.',
     prompts: ['Выберите фигуру', 'Выберите, куда её сдвинуть'],
     steps: [
@@ -184,17 +185,17 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'lightning', name: 'Молния', cost: 3,
-    text: '3 урона врагу в радиусе 4, сквозь фигуры.',
+    id: 'lightning', name: 'Молния', cost: 6,
+    text: '5 урона врагу в радиусе 4, сквозь фигуры.',
     prompts: ['Выберите врага в радиусе 4'],
     steps: [enemiesInRadius(4)],
     apply(s, c, [t]) {
-      damage(s, at(s, t), 3, 'ability', c.id);
+      damage(s, at(s, t), 5, 'ability', c.id);
     },
   },
   {
-    id: 'chain_lightning', name: 'Цепная молния', cost: 4,
-    text: '2 урона первому врагу на прямой и 1 урон ещё одному врагу рядом с ним (самому раненому).',
+    id: 'chain_lightning', name: 'Цепная молния', cost: 7,
+    text: '4 урона первому врагу на прямой и 2 урона ещё одному врагу рядом с ним (самому раненому).',
     prompts: ['Выберите врага на прямой'],
     steps: [enemyOnOwnLines('ortho')],
     apply(s, c, [t]) {
@@ -203,12 +204,12 @@ const LIST: AbilityDef[] = [
         .map((p) => pieceAt(s, p))
         .filter((p): p is Piece => !!p && p.owner !== c.owner && p.id !== first.id)
         .sort((a, b) => a.hp - b.hp)[0];
-      damage(s, first, 2, 'ability', c.id);
-      if (second) damage(s, second, 1, 'ability', c.id);
+      damage(s, first, 4, 'ability', c.id);
+      if (second) damage(s, second, 2, 'ability', c.id);
     },
   },
   {
-    id: 'tailwind', name: 'Попутный ветер', cost: 2,
+    id: 'tailwind', name: 'Попутный ветер', cost: 3,
     text: 'Своя фигура в радиусе 2 сразу перемещается (без атаки).',
     prompts: ['Выберите свою фигуру'],
     steps: [alliesInRadius(2)],
@@ -219,7 +220,7 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'raid', name: 'Налёт', cost: 2,
+    id: 'raid', name: 'Налёт', cost: 4,
     text: 'Прыжок конём и сразу атака одним действием.',
     prompts: ['Выберите клетку для прыжка'],
     steps: [knightCells],
@@ -232,30 +233,30 @@ const LIST: AbilityDef[] = [
 
   // ---------- Земля ----------
   {
-    id: 'quake', name: 'Землетрясение', cost: 4,
-    text: '2 урона всем фигурам вокруг (8 клеток).',
+    id: 'quake', name: 'Землетрясение', cost: 7,
+    text: '3 урона всем фигурам вокруг (8 клеток).',
     prompts: [],
     steps: [],
     apply(s, c) {
       const around = neighbors(c).map((p) => pieceAt(s, p)).filter((p): p is Piece => !!p);
-      for (const p of around) if (affects(s, c, p)) damage(s, p, 2, 'ability', c.id);
+      for (const p of around) if (affects(s, c, p)) damage(s, p, 3, 'ability', c.id);
     },
   },
   {
-    id: 'ram', name: 'Таран', cost: 3,
-    text: 'Удар по первому врагу на прямой на Атк+2 с отталкиванием на 1.',
+    id: 'ram', name: 'Таран', cost: 5,
+    text: 'Удар по первому врагу на прямой на Атк+3 с отталкиванием на 1.',
     prompts: ['Выберите врага на прямой'],
     steps: [enemyOnOwnLines('ortho')],
     apply(s, c, [t]) {
       const target = at(s, t);
       const d = dirTo(c, t);
-      performAttack(s, c, target, 2);
+      performAttack(s, c, target, 3);
       const still = pieceAt(s, t);
       if (still && still.id === target.id && s.phase !== 'over') push(s, still, d, 1, 0);
     },
   },
   {
-    id: 'stone_wall', name: 'Каменная стена', cost: 3,
+    id: 'stone_wall', name: 'Каменная стена', cost: 4,
     text: 'Камень-препятствие (4 HP) на пустой клетке в радиусе 2.',
     prompts: ['Выберите пустую клетку'],
     steps: [emptyInRadius(2)],
@@ -264,7 +265,7 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'burrow', name: 'Подкоп', cost: 2,
+    id: 'burrow', name: 'Подкоп', cost: 3,
     text: 'Перемещается на любую пустую клетку в радиусе 3.',
     prompts: ['Выберите пустую клетку'],
     steps: [emptyInRadius(3)],
@@ -275,7 +276,7 @@ const LIST: AbilityDef[] = [
 
   // ---------- Смерть ----------
   {
-    id: 'raise_dead', name: 'Поднять мёртвых', cost: 4,
+    id: 'raise_dead', name: 'Поднять мёртвых', cost: 6,
     text: 'Пешка-скелет на пустой клетке рядом (если в партии уже кто-то погиб).',
     prompts: ['Выберите пустую клетку рядом'],
     steps: [emptyInRadius(1)],
@@ -287,11 +288,11 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'reap', name: 'Смертельный удар', cost: 5,
-    text: 'Уничтожает врага с HP ≤ 3 на своей линии атаки (кроме короля).',
-    prompts: ['Выберите врага с HP ≤ 3'],
+    id: 'reap', name: 'Смертельный удар', cost: 8,
+    text: 'Уничтожает врага с HP ≤ 4 на своей линии атаки (кроме короля).',
+    prompts: ['Выберите врага с HP ≤ 4'],
     steps: [(s, c) => enemiesOnLines(s, c, lineOf(c).dirs, lineOf(c).range)
-      .filter((p) => isUnit(p) && p.type !== 'K' && p.hp <= 3 && !isInStasis(s, p))
+      .filter((p) => isUnit(p) && p.type !== 'K' && p.hp <= 4 && !isInStasis(s, p))
       .map(pos)],
     apply(s, c, [t]) {
       const target = at(s, t);
@@ -300,30 +301,30 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'drain', name: 'Высасывание', cost: 3,
-    text: '2 урона первому врагу на прямой, сам лечится на 2.',
+    id: 'drain', name: 'Высасывание', cost: 6,
+    text: '4 урона первому врагу на прямой, сам лечится на 4.',
     prompts: ['Выберите врага на прямой'],
     steps: [enemyOnOwnLines('ortho')],
     apply(s, c, [t]) {
-      const r = damage(s, at(s, t), 2, 'ability', c.id);
-      if (r.hit) heal(s, c, 2, 'высасывание');
+      const r = damage(s, at(s, t), 4, 'ability', c.id);
+      if (r.hit) heal(s, c, 4, 'высасывание');
     },
   },
   {
-    id: 'curse', name: 'Проклятие', cost: 2,
-    text: 'Враг на диагонали получает −1 Атк до конца партии.',
+    id: 'curse', name: 'Проклятие', cost: 4,
+    text: 'Враг на диагонали получает −2 Атк до конца партии.',
     prompts: ['Выберите врага на своей диагонали'],
     steps: [enemyOnOwnLines('diag')],
     apply(s, _c, [t]) {
       const target = at(s, t);
-      target.curse++;
-      say(s, 'effect', `${label(target)} проклят: −1 Атк`);
+      target.curse += 2;
+      say(s, 'effect', `${label(target)} проклят: −2 Атк`);
     },
   },
 
   // ---------- Иллюзия ----------
   {
-    id: 'mask_swap', name: 'Подмена', cost: 3,
+    id: 'mask_swap', name: 'Подмена', cost: 4,
     text: 'Меняется местами со своей фигурой в радиусе 4.',
     prompts: ['Выберите свою фигуру'],
     steps: [alliesInRadius(4)],
@@ -334,7 +335,7 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'mind_swap', name: 'Морок разума', cost: 4,
+    id: 'mind_swap', name: 'Морок разума', cost: 6,
     text: 'Меняет местами две вражеские фигуры в радиусе 4.',
     prompts: ['Выберите первого врага', 'Выберите второго врага'],
     steps: [enemiesInRadius(4), (s, c, [first]) => enemiesInRadius(4)(s, c, []).filter((p) => p.x !== first.x || p.y !== first.y)],
@@ -346,7 +347,7 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'false_trail', name: 'Ложный след', cost: 2,
+    id: 'false_trail', name: 'Ложный след', cost: 3,
     text: 'Телепорт на любую пустую клетку в радиусе 3.',
     prompts: ['Выберите пустую клетку'],
     steps: [emptyInRadius(3)],
@@ -355,10 +356,10 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'blind', name: 'Ослепление', cost: 2,
-    text: 'Враг рядом не может атаковать в свой следующий ход.',
-    prompts: ['Выберите соседнего врага'],
-    steps: [enemiesInRadius(1)],
+    id: 'blind', name: 'Ослепление', cost: 3,
+    text: 'Враг в радиусе 2 не может атаковать в свой следующий ход.',
+    prompts: ['Выберите врага в радиусе 2'],
+    steps: [enemiesInRadius(2)],
     apply(s, _c, [t]) {
       const target = at(s, t);
       target.blindUntil = nextTurnOf(s, target.owner);
@@ -379,7 +380,7 @@ const LIST: AbilityDef[] = [
 
   // ---------- Время ----------
   {
-    id: 'haste', name: 'Ускорение', cost: 4,
+    id: 'haste', name: 'Ускорение', cost: 6,
     text: 'Своя фигура в радиусе 2 сразу делает дополнительное действие (ход или атаку).',
     prompts: ['Выберите свою фигуру'],
     steps: [alliesInRadius(2)],
@@ -390,7 +391,7 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'stasis', name: 'Стазис', cost: 3,
+    id: 'stasis', name: 'Стазис', cost: 5,
     text: 'Враг в радиусе 4 на свой следующий ход замирает — не действует и не получает урона.',
     prompts: ['Выберите врага в радиусе 4'],
     steps: [enemiesInRadius(4)],
@@ -401,7 +402,7 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'rewind', name: 'Перемотка', cost: 3,
+    id: 'rewind', name: 'Перемотка', cost: 5,
     text: 'Своя фигура в радиусе 3 восстанавливает HP, потерянные за последний ход соперника.',
     prompts: ['Выберите свою фигуру, раненную в прошлом ходу'],
     steps: [alliesInRadius(3, { self: true, filter: (_s, p) => p.hp < Math.min(p.hpSnapshot, p.maxHp) })],
@@ -411,7 +412,7 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'time_jump', name: 'Прыжок во времени', cost: 3,
+    id: 'time_jump', name: 'Прыжок во времени', cost: 4,
     text: 'Исчезает с поля и возвращается в начале своего следующего хода на ту же или соседнюю клетку.',
     prompts: [],
     steps: [],
@@ -424,7 +425,7 @@ const LIST: AbilityDef[] = [
 
   // ---------- Свет ----------
   {
-    id: 'bless', name: 'Благословение', cost: 3,
+    id: 'bless', name: 'Благословение', cost: 8,
     text: 'Своя фигура в радиусе 2 полностью исцеляется.',
     prompts: ['Выберите свою раненую фигуру'],
     steps: [alliesInRadius(2, { self: true, filter: (_s, p) => p.hp < p.maxHp })],
@@ -434,20 +435,20 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'holy_ray', name: 'Луч света', cost: 4,
-    text: '3 урона всем врагам на прямой до 4 клеток, сквозь фигуры.',
+    id: 'holy_ray', name: 'Луч света', cost: 8,
+    text: '4 урона всем врагам на прямой до 4 клеток, сквозь фигуры.',
     prompts: ['Выберите направление (соседняя клетка по прямой)'],
     steps: [orthoDirections],
     apply(s, c, [t]) {
       const d = dirTo(c, t);
       for (let n = 1; n <= 4; n++) {
         const pc = pieceAt(s, step(c, d, n));
-        if (pc && pc.owner !== c.owner) damage(s, pc, 3, 'ability', c.id);
+        if (pc && pc.owner !== c.owner) damage(s, pc, 4, 'ability', c.id);
       }
     },
   },
   {
-    id: 'shield', name: 'Щит света', cost: 2,
+    id: 'shield', name: 'Щит света', cost: 4,
     text: 'Своя фигура в радиусе 3 полностью поглощает следующий удар.',
     prompts: ['Выберите свою фигуру'],
     steps: [alliesInRadius(3, { self: true, filter: (_s, p) => !p.shield })],
@@ -458,8 +459,8 @@ const LIST: AbilityDef[] = [
     },
   },
   {
-    id: 'cleanse', name: 'Очищение', cost: 2,
-    text: 'Своя фигура в радиусе 2: снимает все негативные эффекты и лечит на 2.',
+    id: 'cleanse', name: 'Очищение', cost: 4,
+    text: 'Своя фигура в радиусе 2: снимает все негативные эффекты и лечит на 3.',
     prompts: ['Выберите свою фигуру'],
     steps: [alliesInRadius(2, { self: true })],
     apply(s, _c, [t]) {
@@ -469,7 +470,7 @@ const LIST: AbilityDef[] = [
       pc.curse = 0;
       s.pending = s.pending.filter((p) => p.targetId !== pc.id);
       say(s, 'effect', `${label(pc)} очищен`);
-      heal(s, pc, 2, 'очищение');
+      heal(s, pc, 3, 'очищение');
     },
   },
   {
@@ -496,75 +497,75 @@ const wounded = (p: Piece) => p.hp < p.maxHp;
 const EXTRA: AbilityDef[] = [
   // ---------- Огонь ----------
   {
-    id: 'flame_crown', name: 'Жар трона', cost: 3,
-    text: '1 урон всем врагам в радиусе 2.',
+    id: 'flame_crown', name: 'Жар трона', cost: 6,
+    text: '2 урона всем врагам в радиусе 2.',
     prompts: [], steps: [],
     condition: (s, c) => (enemiesAround(s, c, 2).length ? null : 'Нет врагов в радиусе 2'),
     apply(s, c) {
-      for (const p of enemiesAround(s, c, 2)) damage(s, p, 1, 'ability', c.id);
+      for (const p of enemiesAround(s, c, 2)) damage(s, p, 2, 'ability', c.id);
     },
   },
   {
-    id: 'incinerate', name: 'Испепеление', cost: 4,
-    text: '2 урона врагу в радиусе 3 и поджог: ещё 1 урон в начале хода его хозяина.',
+    id: 'incinerate', name: 'Испепеление', cost: 7,
+    text: '4 урона врагу в радиусе 3 и поджог: ещё 2 урона в начале хода его хозяина.',
     prompts: ['Выберите врага в радиусе 3'],
     steps: [enemiesInRadius(3)],
     apply(s, c, [t]) {
       const target = at(s, t);
-      damage(s, target, 2, 'ability', c.id);
-      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, target.owner, c.id, 'поджог', true);
+      damage(s, target, 4, 'ability', c.id);
+      if (alive(s, target) && !isOverState(s)) addPending(s, target, 2, target.owner, c.id, 'поджог', true);
     },
   },
   {
-    id: 'flash', name: 'Вспышка', cost: 3,
-    text: '3 урона соседнему врагу — в любую сторону, даже назад.',
+    id: 'flash', name: 'Вспышка', cost: 5,
+    text: '5 урона соседнему врагу — в любую сторону, даже назад.',
     prompts: ['Выберите соседнего врага'],
     steps: [enemiesInRadius(1)],
     apply(s, c, [t]) {
-      damage(s, at(s, t), 3, 'ability', c.id);
+      damage(s, at(s, t), 5, 'ability', c.id);
     },
   },
   {
-    id: 'ignite', name: 'Поджечь', cost: 2,
-    text: 'Враг в радиусе 2 получит 2 урона в начале хода своего хозяина.',
+    id: 'ignite', name: 'Поджечь', cost: 4,
+    text: 'Враг в радиусе 2 получит 4 урона в начале хода своего хозяина.',
     prompts: ['Выберите врага в радиусе 2'],
     steps: [enemiesInRadius(2)],
     apply(s, c, [t]) {
       const target = at(s, t);
-      addPending(s, target, 2, target.owner, c.id, 'поджог', true);
+      addPending(s, target, 4, target.owner, c.id, 'поджог', true);
     },
   },
   {
-    id: 'fire_bolt', name: 'Огненная стрела', cost: 3,
-    text: '3 урона первому врагу на любой прямой или диагонали до 4 клеток.',
+    id: 'fire_bolt', name: 'Огненная стрела', cost: 6,
+    text: '5 урона первому врагу на любой прямой или диагонали до 4 клеток.',
     prompts: ['Выберите врага на линии'],
     steps: [(s, c) => enemiesOnLines(s, c, ALL_DIRS, 4).filter(isUnit).map(pos)],
     apply(s, c, [t]) {
-      damage(s, at(s, t), 3, 'ability', c.id);
+      damage(s, at(s, t), 5, 'ability', c.id);
     },
   },
 
   // ---------- Вода ----------
   {
-    id: 'royal_tide', name: 'Прилив', cost: 3,
-    text: '+2 HP себе и всем своим фигурам рядом.',
+    id: 'royal_tide', name: 'Прилив', cost: 6,
+    text: '+3 HP себе и всем своим фигурам рядом.',
     prompts: [], steps: [],
     condition: (s, c) => (alliesAround(s, c, 1).some(wounded) ? null : 'Никто рядом не ранен'),
     apply(s, c) {
-      for (const p of alliesAround(s, c, 1)) heal(s, p, 2, 'прилив');
+      for (const p of alliesAround(s, c, 1)) heal(s, p, 3, 'прилив');
     },
   },
   {
-    id: 'splash_heal', name: 'Брызги', cost: 1,
-    text: '+2 HP соседней своей фигуре.',
+    id: 'splash_heal', name: 'Брызги', cost: 3,
+    text: '+3 HP соседней своей фигуре.',
     prompts: ['Выберите соседнюю раненую свою фигуру'],
     steps: [alliesInRadius(1, { filter: (_s, p) => wounded(p) })],
     apply(s, _c, [t]) {
-      heal(s, at(s, t), 2, 'брызги');
+      heal(s, at(s, t), 3, 'брызги');
     },
   },
   {
-    id: 'shell', name: 'Уйти в панцирь', cost: 2,
+    id: 'shell', name: 'Уйти в панцирь', cost: 3,
     text: 'Краб получает щит: следующий удар по нему поглощается полностью.',
     prompts: [], steps: [],
     condition: (_s, c) => (c.shield ? 'Щит уже есть' : null),
@@ -574,13 +575,13 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'sting', name: 'Стрекало', cost: 1,
-    text: '1 урон соседнему врагу; он не сможет переместиться в свой следующий ход.',
+    id: 'sting', name: 'Стрекало', cost: 3,
+    text: '2 урона соседнему врагу; он не сможет переместиться в свой следующий ход.',
     prompts: ['Выберите соседнего врага'],
     steps: [enemiesInRadius(1)],
     apply(s, c, [t]) {
       const target = at(s, t);
-      const r = damage(s, target, 1, 'ability', c.id);
+      const r = damage(s, target, 2, 'ability', c.id);
       if (r.hit && alive(s, target)) {
         target.delayedUntil = nextTurnOf(s, target.owner);
         say(s, 'effect', `${label(target)} парализован`);
@@ -590,7 +591,7 @@ const EXTRA: AbilityDef[] = [
 
   // ---------- Воздух ----------
   {
-    id: 'flutter', name: 'Вспорхнуть', cost: 1,
+    id: 'flutter', name: 'Вспорхнуть', cost: 2,
     text: 'Перелетает на любую пустую клетку в радиусе 2.',
     prompts: ['Выберите пустую клетку'],
     steps: [emptyInRadius(2)],
@@ -599,16 +600,16 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'blow', name: 'Сдуть', cost: 1,
-    text: 'Соседняя фигура отлетает на 1 клетку от него; ударившись, получает 1 урон.',
+    id: 'blow', name: 'Сдуть', cost: 3,
+    text: 'Соседняя фигура отлетает на 2 клетки от него; ударившись, получает 2 урона.',
     prompts: ['Выберите соседнюю фигуру'],
     steps: [(s, c) => s.pieces.filter((p) => p.id !== c.id && isUnit(p) && chebyshev(p, c) === 1).map(pos)],
     apply(s, c, [t]) {
-      push(s, at(s, t), dirTo(c, t), 1, 1, c.id);
+      push(s, at(s, t), dirTo(c, t), 2, 2, c.id);
     },
   },
   {
-    id: 'dive', name: 'Пикирование', cost: 2,
+    id: 'dive', name: 'Пикирование', cost: 4,
     text: 'Пролетает до 3 клеток вперёд над фигурами и сразу может атаковать.',
     prompts: ['Выберите пустую клетку впереди'],
     steps: [
@@ -624,7 +625,7 @@ const EXTRA: AbilityDef[] = [
 
   // ---------- Земля ----------
   {
-    id: 'stoneskin', name: 'Каменная кожа', cost: 3,
+    id: 'stoneskin', name: 'Каменная кожа', cost: 6,
     text: 'Своя фигура в радиусе 2 получает +1 броню до конца партии (не больше 2).',
     prompts: ['Выберите свою фигуру'],
     steps: [alliesInRadius(2, { self: true, filter: (_s, p) => p.armor < 2 })],
@@ -635,12 +636,12 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'pebble_throw', name: 'Бросок камня', cost: 3,
-    text: '3 урона врагу в радиусе 2, через фигуры.',
+    id: 'pebble_throw', name: 'Бросок камня', cost: 5,
+    text: '4 урона врагу в радиусе 2, через фигуры.',
     prompts: ['Выберите врага в радиусе 2'],
     steps: [enemiesInRadius(2)],
     apply(s, c, [t]) {
-      damage(s, at(s, t), 3, 'ability', c.id);
+      damage(s, at(s, t), 4, 'ability', c.id);
     },
   },
   {
@@ -654,7 +655,7 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'clay_wall', name: 'Глиняный вал', cost: 2,
+    id: 'clay_wall', name: 'Глиняный вал', cost: 3,
     text: 'Камень-препятствие (4 HP) на пустой соседней клетке.',
     prompts: ['Выберите пустую соседнюю клетку'],
     steps: [emptyInRadius(1)],
@@ -665,10 +666,10 @@ const EXTRA: AbilityDef[] = [
 
   // ---------- Смерть ----------
   {
-    id: 'terror', name: 'Ужас', cost: 3,
-    text: 'Враг в радиусе 2 в свой следующий ход не может ни перемещаться, ни атаковать.',
-    prompts: ['Выберите врага в радиусе 2'],
-    steps: [enemiesInRadius(2)],
+    id: 'terror', name: 'Ужас', cost: 5,
+    text: 'Враг в радиусе 3 в свой следующий ход не может ни перемещаться, ни атаковать.',
+    prompts: ['Выберите врага в радиусе 3'],
+    steps: [enemiesInRadius(3)],
     apply(s, _c, [t]) {
       const target = at(s, t);
       target.delayedUntil = nextTurnOf(s, target.owner);
@@ -677,8 +678,8 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'reassemble', name: 'Собрать кости', cost: 2,
-    text: '+1 HP и снова готов к «Восстанию», если уже вставал.',
+    id: 'reassemble', name: 'Собрать кости', cost: 3,
+    text: '+2 HP и снова готов к «Восстанию», если уже вставал.',
     prompts: [], steps: [],
     condition: (_s, c) => (c.revived || wounded(c) ? null : 'Скелет цел и «Восстание» не использовано'),
     apply(s, c) {
@@ -686,34 +687,34 @@ const EXTRA: AbilityDef[] = [
         c.revived = false;
         say(s, 'effect', `${label(c)} снова готов восстать`);
       }
-      heal(s, c, 1, 'кости');
+      heal(s, c, 2, 'кости');
     },
   },
   {
-    id: 'bite', name: 'Укус', cost: 2,
-    text: '1 урон соседнему врагу; зомби лечится на 1.',
+    id: 'bite', name: 'Укус', cost: 4,
+    text: '3 урона соседнему врагу; зомби лечится на 2.',
     prompts: ['Выберите соседнего врага'],
     steps: [enemiesInRadius(1)],
     apply(s, c, [t]) {
-      const r = damage(s, at(s, t), 1, 'ability', c.id);
-      if (r.hit && alive(s, c)) heal(s, c, 1, 'укус');
+      const r = damage(s, at(s, t), 3, 'ability', c.id);
+      if (r.hit && alive(s, c)) heal(s, c, 2, 'укус');
     },
   },
   {
-    id: 'infect', name: 'Зараза', cost: 2,
-    text: '1 урон соседнему врагу сейчас и ещё 1 в начале хода его хозяина.',
+    id: 'infect', name: 'Зараза', cost: 4,
+    text: '2 урона соседнему врагу сейчас и ещё 2 в начале хода его хозяина.',
     prompts: ['Выберите соседнего врага'],
     steps: [enemiesInRadius(1)],
     apply(s, c, [t]) {
       const target = at(s, t);
-      damage(s, target, 1, 'ability', c.id);
-      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, target.owner, c.id, 'зараза', true);
+      damage(s, target, 2, 'ability', c.id);
+      if (alive(s, target) && !isOverState(s)) addPending(s, target, 2, target.owner, c.id, 'зараза', true);
     },
   },
 
   // ---------- Иллюзия ----------
   {
-    id: 'mirror_shield', name: 'Зеркальный покров', cost: 3,
+    id: 'mirror_shield', name: 'Зеркальный покров', cost: 5,
     text: 'Своя фигура в радиусе 2 получает мираж: следующая атака по ней промахнётся.',
     prompts: ['Выберите свою фигуру'],
     steps: [alliesInRadius(2, { self: true, filter: (_s, p) => p.mirage < 2 })],
@@ -724,7 +725,7 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'phantom_veil', name: 'Раствориться', cost: 2,
+    id: 'phantom_veil', name: 'Раствориться', cost: 4,
     text: 'Восстанавливает оба миража Фантома.',
     prompts: [], steps: [],
     condition: (_s, c) => (c.mirage < 2 ? null : 'Оба миража на месте'),
@@ -734,7 +735,7 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'tumble', name: 'Кувырок', cost: 1,
+    id: 'tumble', name: 'Кувырок', cost: 2,
     text: 'Меняется местами с соседним врагом.',
     prompts: ['Выберите соседнего врага'],
     steps: [enemiesInRadius(1)],
@@ -747,7 +748,7 @@ const EXTRA: AbilityDef[] = [
 
   // ---------- Время ----------
   {
-    id: 'toll', name: 'Бой часов', cost: 3,
+    id: 'toll', name: 'Бой часов', cost: 5,
     text: 'Сразу набирает полное накопление: +3 Атк до следующей атаки.',
     prompts: [], steps: [],
     condition: (_s, c) => (c.idle >= 3 ? 'Накопление уже полное' : null),
@@ -757,10 +758,10 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'quicksand', name: 'Зыбучий песок', cost: 1,
-    text: 'Соседний враг не сможет переместиться в свой следующий ход.',
-    prompts: ['Выберите соседнего врага'],
-    steps: [enemiesInRadius(1)],
+    id: 'quicksand', name: 'Зыбучий песок', cost: 3,
+    text: 'Враг в радиусе 2 не сможет переместиться в свой следующий ход.',
+    prompts: ['Выберите врага в радиусе 2'],
+    steps: [enemiesInRadius(2)],
     apply(s, _c, [t]) {
       const target = at(s, t);
       target.delayedUntil = nextTurnOf(s, target.owner);
@@ -768,7 +769,7 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'postpone', name: 'Отсрочка', cost: 2,
+    id: 'postpone', name: 'Отсрочка', cost: 4,
     text: 'Свои фигуры в радиусе 2 избавляются от отложенного урона и задержки.',
     prompts: [], steps: [],
     condition: (s, c) => {
@@ -784,38 +785,38 @@ const EXTRA: AbilityDef[] = [
     },
   },
   {
-    id: 'resonance', name: 'Отзвук', cost: 2,
-    text: '1 урон врагу в радиусе 2 сейчас и ещё 1 в начале следующего хода Эха.',
+    id: 'resonance', name: 'Отзвук', cost: 5,
+    text: '2 урона врагу в радиусе 2 сейчас и ещё 2 в начале следующего хода Эха.',
     prompts: ['Выберите врага в радиусе 2'],
     steps: [enemiesInRadius(2)],
     apply(s, c, [t]) {
       const target = at(s, t);
-      damage(s, target, 1, 'ability', c.id);
-      if (alive(s, target) && !isOverState(s)) addPending(s, target, 1, c.owner, c.id, 'отзвук', true);
+      damage(s, target, 2, 'ability', c.id);
+      if (alive(s, target) && !isOverState(s)) addPending(s, target, 2, c.owner, c.id, 'отзвук', true);
     },
   },
 
   // ---------- Свет ----------
   {
-    id: 'smite', name: 'Священная кара', cost: 3,
-    text: 'Атака по первому врагу на прямой с Атк +2.',
+    id: 'smite', name: 'Священная кара', cost: 5,
+    text: 'Атака по первому врагу на прямой с Атк +3.',
     prompts: ['Выберите врага на прямой'],
     steps: [enemyOnOwnLines('ortho')],
     apply(s, c, [t]) {
-      performAttack(s, c, at(s, t), 2);
+      performAttack(s, c, at(s, t), 3);
     },
   },
   {
-    id: 'prayer', name: 'Молитва', cost: 1,
-    text: '+1 HP себе и всем своим фигурам рядом.',
+    id: 'prayer', name: 'Молитва', cost: 4,
+    text: '+2 HP себе и всем своим фигурам рядом.',
     prompts: [], steps: [],
     condition: (s, c) => (alliesAround(s, c, 1).some(wounded) ? null : 'Никто рядом не ранен'),
     apply(s, c) {
-      for (const p of alliesAround(s, c, 1)) heal(s, p, 1, 'молитва');
+      for (const p of alliesAround(s, c, 1)) heal(s, p, 2, 'молитва');
     },
   },
   {
-    id: 'dazzle', name: 'Ослепительный свет', cost: 2,
+    id: 'dazzle', name: 'Ослепительный свет', cost: 4,
     text: 'Все соседние враги не смогут атаковать в свой следующий ход.',
     prompts: [], steps: [],
     condition: (s, c) => (enemiesAround(s, c, 1).length ? null : 'Рядом нет врагов'),
